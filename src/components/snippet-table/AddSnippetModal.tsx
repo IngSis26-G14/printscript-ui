@@ -22,19 +22,26 @@ import {CreateSnippet, CreateSnippetWithLang} from "../../utils/snippet.ts";
 import {ModalWrapper} from "../common/ModalWrapper.tsx";
 import {useCreateSnippet, useGetFileTypes} from "../../utils/queries.tsx";
 import {queryClient} from "../../App.tsx";
+import {useSnackbarContext} from "../../contexts/snackbarContext.tsx";
 
 export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
     open: boolean,
     onClose: () => void,
     defaultSnippet?: CreateSnippetWithLang
 }) => {
-    const [language, setLanguage] = useState(defaultSnippet?.language ?? "printscript");
+    const [language, setLanguage] = useState(defaultSnippet?.language ?? "");
     const [code, setCode] = useState(defaultSnippet?.content ?? "");
     const [snippetName, setSnippetName] = useState(defaultSnippet?.name ?? "")
     const {mutateAsync: createSnippet, isLoading: loadingSnippet} = useCreateSnippet({
         onSuccess: () => queryClient.invalidateQueries('listSnippets')
     })
     const {data: fileTypes} = useGetFileTypes();
+    const {createSnackbar} = useSnackbarContext()
+
+    // Default to the first language the backend supports (names must match, e.g. "PrintScript")
+    useEffect(() => {
+        if (!language && fileTypes?.length) setLanguage(fileTypes[0].language)
+    }, [fileTypes, language]);
 
     const handleCreateSnippet = async () => {
         const newSnippet: CreateSnippet = {
@@ -43,8 +50,13 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
             language: language,
             extension: fileTypes?.find((f) => f.language === language)?.extension ?? "prs"
         }
-        await createSnippet(newSnippet);
-        onClose();
+        try {
+            await createSnippet(newSnippet);
+            onClose();
+        } catch (error) {
+            // e.g. invalid code: shows the broken rule, line and column
+            createSnackbar('error', (error as Error).message)
+        }
     }
 
     useEffect(() => {
