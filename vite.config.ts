@@ -5,9 +5,13 @@ import react from '@vitejs/plugin-react'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
+    // Every process.env.X used by src/ must be defined here, or the browser fails on `process`.
+    // The Cypress test credentials are always empty in the bundle, so they are never published.
     define: {
-      'process.env.FRONTEND_URL': JSON.stringify(env.FRONTEND_URL),
-      'process.env.BACKEND_URL': JSON.stringify(env.BACKEND_URL)
+      'process.env.FRONTEND_URL': JSON.stringify(env.FRONTEND_URL ?? ''),
+      'process.env.BACKEND_URL': JSON.stringify(env.BACKEND_URL ?? ''),
+      'process.env.AUTH0_USERNAME': JSON.stringify(''),
+      'process.env.AUTH0_PASSWORD': JSON.stringify(''),
     },
     plugins: [react()],
     // Port 3000 matches the backend CORS default and the Auth0 allowed origins
