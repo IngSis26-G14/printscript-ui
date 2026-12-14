@@ -10,5 +10,22 @@ export default defineConfig(({ mode }) => {
       'process.env.BACKEND_URL': JSON.stringify(env.BACKEND_URL)
     },
     plugins: [react()],
+    // Port 3000 matches the backend CORS default and the Auth0 allowed origins
+    server: {
+      port: 3000,
+      strictPort: true,
+      // Same-origin API in development: /api/* -> SnippetService, so the browser
+      // never sends a CORS preflight. nginx plays this role once deployed.
+      proxy: {
+        '/api': {
+          target: env.API_PROXY_TARGET || 'http://localhost:8082',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, ''),
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin'))
+          },
+        },
+      },
+    },
   }
 })

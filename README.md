@@ -55,20 +55,28 @@ To start cypress, make sure that the UI is running and enter:
 npm run cypress
 ```
 
-## Enable Auth0
+## Local setup (Snippet Searcher)
 
-This application uses https://www.npmjs.com/package/@auth0/auth0-react library for Auth0 integration, to enable it you need to change:
-* Uncomment autologin in [App.tsx](src/App.tsx)
-* Uncomment token retrieval for operations [queries.tsx](src/utils/queries.tsx) 
-* Create a `.env` file with the required env vars:
-```
-VITE_AUTH0_DOMAIN=<domain>
-VITE_AUTH0_CLIENT_ID=<client_id>
-```
+Auth0 is enabled (`withAuthenticationRequired` in `App.tsx`, API audience in `main.tsx`).
 
-If you get 401 loop when getting token:
-* Change application type in Auth0 to "Regular Web Application"
-* In Application Settings > Credentials > "Authentication Method" select "None" 
+1. Start the backend stack from `snippet-infrastructure` (`docker compose up -d`).
+2. `cp .env.example .env` and fill in `VITE_AUTH0_CLIENT_ID`.
+3. `npm install && npm run dev` and open http://localhost:3000
+
+| Variable | Purpose |
+|---|---|
+| `VITE_AUTH0_DOMAIN` | Auth0 tenant |
+| `VITE_AUTH0_CLIENT_ID` | Auth0 SPA application |
+| `VITE_AUTH0_AUDIENCE` | API identifier (`https://printscript-api`). Without it the backend returns 401 |
+| `BACKEND_URL` | API base path used by the app (`/api`) |
+| `API_PROXY_TARGET` | Where the Vite dev server forwards `/api/*` (SnippetService, `http://localhost:8082`) |
+
+The dev server runs on port **3000** (allowed origin in Auth0 and the backend) and proxies
+`/api/*` to SnippetService, so the browser sees a single origin and never sends CORS
+preflights. In deployment nginx does the same.
+
+If you get a 401 loop when getting the token: in Auth0, Application Settings > Credentials >
+"Authentication Method" must be "None".
 
 ## Start working
 
