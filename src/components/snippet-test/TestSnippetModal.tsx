@@ -10,9 +10,11 @@ type TestSnippetModalProps = {
     snippetId: string
     open: boolean
     onClose: () => void
+    /** READ permission: tests can be run but not created, changed or removed. */
+    readOnly?: boolean
 }
 
-export const TestSnippetModal = ({snippetId, open, onClose}: TestSnippetModalProps) => {
+export const TestSnippetModal = ({snippetId, open, onClose, readOnly = false}: TestSnippetModalProps) => {
     const [value, setValue] = useState(0);
     // Remounting the "new test" panel clears its form after it is saved
     const [newTestKey, setNewTestKey] = useState(0);
@@ -53,23 +55,29 @@ export const TestSnippetModal = ({snippetId, open, onClose}: TestSnippetModalPro
                     {testCases?.map((testCase) => (
                         <Tab key={testCase.id} label={testCase.name}/>
                     ))}
-                    <IconButton disableRipple onClick={() => setValue((testCases?.length ?? 0) + 1)}>
-                        <AddRounded />
-                    </IconButton>
+                    {!readOnly && (
+                        <IconButton disableRipple onClick={() => setValue((testCases?.length ?? 0) + 1)}>
+                            <AddRounded />
+                        </IconButton>
+                    )}
                 </Tabs>
+                {readOnly && testCases?.length === 0 && (
+                    <Typography sx={{px: 3}} color="text.secondary">This snippet has no tests yet.</Typography>
+                )}
                 {testCases?.map((testCase, index) => (
                     <TabPanel key={testCase.id} snippetId={snippetId} index={index} value={value} test={testCase}
                               setTestCase={(tc) => postTestCase(tc)}
                               removeTestCase={(i) => removeTestCase(i)}
+                              readOnly={readOnly}
                     />
                 ))}
-                <TabPanel key={`new-${newTestKey}`} snippetId={snippetId} index={(testCases?.length ?? 0) + 1} value={value}
+                {!readOnly && <TabPanel key={`new-${newTestKey}`} snippetId={snippetId} index={(testCases?.length ?? 0) + 1} value={value}
                           setTestCase={(tc) => postTestCase(tc).then((saved) => {
                               // Clear the "new test" form and open the saved test in its own tab
                               setNewTestKey((key) => key + 1)
                               setSelectTestId(saved.id)
                           })}
-                />
+                />}
             </Box>
         </ModalWrapper>
     )

@@ -1,7 +1,7 @@
 import axios, {AxiosError, AxiosInstance} from 'axios'
 import autoBind from 'auto-bind'
 import {SnippetOperations} from './snippetOperations'
-import {ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from './snippet'
+import {ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, SnippetPermission, UpdateSnippet} from './snippet'
 import {PaginatedUsers} from './users.ts'
 import {TestCase} from '../types/TestCase.ts'
 import {TestCaseResult} from './queries.tsx'
@@ -66,7 +66,12 @@ const toCompliance = (status: string): ComplianceEnum => {
   }
 }
 
-const toSnippet = (response: SnippetSummaryResponse, content = ''): Snippet => ({
+const toPermission = (permission?: string): SnippetPermission | undefined => {
+  const value = permission?.toUpperCase()
+  return value === 'OWNER' || value === 'WRITE' || value === 'READ' ? value : undefined
+}
+
+const toSnippet = (response: SnippetSummaryResponse & { permission?: string }, content = ''): Snippet => ({
   id: response.id,
   name: response.name,
   content,
@@ -74,6 +79,8 @@ const toSnippet = (response: SnippetSummaryResponse, content = ''): Snippet => (
   extension: response.extension,
   compliance: toCompliance(response.compliance),
   author: response.author,
+  version: response.version,
+  permission: toPermission(response.permission),
 })
 
 const toTestCase = (response: TestResponse): TestCase => ({
@@ -91,18 +98,39 @@ const describeError = (error: BackendError): string => {
   return `${error.message ?? 'Error'}${position}${rule}`
 }
 
-/** Turns a SnippetService error body into a readable message (rule, line and column). */
-const toReadableError = (error: AxiosError): Error => {
+/**
+ * Error thrown by every SnippetService call: a readable message for the snackbar, plus the HTTP
+ * status (undefined for network errors) so callers can react to 404, 403...
+ */
+export class ApiError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+const DEFAULT_MESSAGES: Record<number, string> = {
+  400: 'The request is not valid',
+  401: 'Your session expired, log in again',
+  403: 'You do not have permission to do that',
+  404: 'Not found',
+  409: 'The operation conflicts with the current state',
+}
+
+/** Turns a SnippetService error into an ApiError with a readable message (rule, line and column). */
+const toApiError = (error: AxiosError): ApiError => {
+  const status = error.response?.status
   const data = error.response?.data as Record<string, unknown> | undefined
   const details = (data?.errors ?? data?.violations) as BackendError[] | undefined
   if (Array.isArray(details) && details.length > 0) {
     const summary = typeof data?.message === 'string' ? `${data.message}: ` : ''
-    return new Error(summary + details.map(describeError).join('\n'))
+    return new ApiError(summary + details.map(describeError).join('\n'), status)
   }
-  const message = (data?.message ?? data?.detail ?? data?.error) as string | undefined
-  if (message) return new Error(message)
-  if (error.response?.status === 403) return new Error('You do not have permission to do that')
-  return new Error(error.message)
+  // Spring's default error body has "error" (e.g. "Forbidden"); prefer the specific "message"/"detail"
+  const message = (data?.message ?? data?.detail) as string | undefined
+  if (message) return new ApiError(message, status)
+  const fallback = status != null ? DEFAULT_MESSAGES[status] : undefined
+  return new ApiError(fallback ?? (data?.error as string | undefined) ?? error.message, status)
 }
 
 /**
@@ -121,7 +149,7 @@ export class SnippetServiceOperations implements SnippetOperations {
     })
     this.client.interceptors.response.use(
         (response) => response,
-        (error: AxiosError) => Promise.reject(toReadableError(error)),
+        (error: AxiosError) => Promise.reject(toApiError(error)),
     )
   }
 
@@ -155,7 +183,7 @@ export class SnippetServiceOperations implements SnippetOperations {
       const {data} = await this.client.get<SnippetDetailResponse>(`/snippets/${id}`)
       return toSnippet(data, data.content)
     } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.status === 404) return undefined
+      if (error instanceof ApiError && error.status === 404) return undefined
       throw error
     }
   }
@@ -217,9 +245,9 @@ export class SnippetServiceOperations implements SnippetOperations {
     return data
   }
 
-  /** Formats the editor content (possibly unsaved) with the user's format rules. */
-  async formatSnippet(snippetContent: string): Promise<string> {
-    const {data} = await this.client.post<FormatResponse>('/format', {content: snippetContent})
+  /** Formats the editor content (possibly unsaved) with the user's rules and the snippet's version. */
+  async formatSnippet(snippetContent: string, version?: string): Promise<string> {
+    const {data} = await this.client.post<FormatResponse>('/format', {content: snippetContent, version})
     if (!data.success || data.formattedCode == null) {
       throw new Error(data.errors.map(describeError).join('\n') || 'Could not format the snippet')
     }
@@ -253,12 +281,11 @@ export class SnippetServiceOperations implements SnippetOperations {
   }
 
   /**
-   * SnippetService runs stored tests, so the test is saved first (created or updated) with what
-   * is on screen, then executed.
+   * Runs the stored test. It does not save anything first: users with READ permission may run
+   * tests but not change them, and an owner saves edits explicitly before running.
    */
-  async testSnippet(snippetId: string, testCase: Partial<TestCase>): Promise<TestCaseResult> {
-    const saved = await this.postTestCase(snippetId, testCase)
-    const {data} = await this.client.post<TestRunResponse>(`/snippets/${snippetId}/tests/${saved.id}/execute`)
+  async testSnippet(snippetId: string, testId: string): Promise<TestCaseResult> {
+    const {data} = await this.client.post<TestRunResponse>(`/snippets/${snippetId}/tests/${testId}/execute`)
     return data.status?.toLowerCase() === 'passed' ? 'success' : 'fail'
   }
 
