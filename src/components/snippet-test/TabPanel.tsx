@@ -45,6 +45,7 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                             size="small"
                             id="tags-filled"
                             freeSolo
+                            autoSelect
                             value={testData?.input ?? []}
                             onChange={(_, value) => setTestData({...testData, input: value})}
                             renderTags={(value: readonly string[], getTagProps) =>
@@ -55,6 +56,7 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                             renderInput={(params) => (
                                 <TextField
                                     {...params}
+                                    helperText="One value per line, in order. Press Enter after each one"
                                 />
                             )}
                             options={[]}
@@ -67,6 +69,7 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                             size="small"
                             id="tags-filled"
                             freeSolo
+                            autoSelect
                             value={testData?.output ?? []}
                             onChange={(_, value) => setTestData({...testData, output: value})}
                             renderTags={(value: readonly string[], getTagProps) =>
@@ -77,6 +80,7 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                             renderInput={(params) => (
                                 <TextField
                                     {...params}
+                                    helperText="One value per line, in order. Press Enter after each one"
                                 />
                             )}
                             options={[]}
@@ -93,7 +97,8 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                         <Button disabled={!testData?.name} onClick={() => setTestCase(testData ?? {})} variant={"outlined"} startIcon={<Save/>}>
                             Save
                         </Button>
-                        <Button disabled={!testData?.name} onClick={() => testSnippet(testData ?? {}).catch(() => undefined)} variant={"contained"} startIcon={<BugReport/>}
+                        <Button disabled={!testData?.id} title={testData?.id ? undefined : "Save the test first"}
+                                onClick={() => testSnippet(testData ?? {}).catch(() => undefined)} variant={"contained"} startIcon={<BugReport/>}
                                 disableElevation>
                             Test
                         </Button>

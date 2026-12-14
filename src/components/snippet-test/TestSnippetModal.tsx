@@ -1,6 +1,6 @@
 import {Box,  Divider, IconButton, Tab, Tabs, Typography} from "@mui/material";
 import {ModalWrapper} from "../common/ModalWrapper.tsx";
-import {SyntheticEvent, useState} from "react";
+import {SyntheticEvent, useEffect, useState} from "react";
 import {AddRounded} from "@mui/icons-material";
 import {useGetTestCases, usePostTestCase, useRemoveTestCase} from "../../utils/queries.tsx";
 import {TabPanel} from "./TabPanel.tsx";
@@ -14,11 +14,24 @@ type TestSnippetModalProps = {
 
 export const TestSnippetModal = ({snippetId, open, onClose}: TestSnippetModalProps) => {
     const [value, setValue] = useState(0);
+    // Remounting the "new test" panel clears its form after it is saved
+    const [newTestKey, setNewTestKey] = useState(0);
+    // Id of a just-created test to select once the refreshed list contains it
+    const [selectTestId, setSelectTestId] = useState<string | undefined>();
 
     const refreshTestCases = () => queryClient.invalidateQueries(['testCases', snippetId])
     const {data: testCases} = useGetTestCases(snippetId);
     const {mutateAsync: postTestCase} = usePostTestCase(snippetId, {onSuccess: refreshTestCases});
     const {mutateAsync: removeTestCase} = useRemoveTestCase(snippetId, {onSuccess: refreshTestCases});
+
+    // The backend does not guarantee an order, so find the new test by id
+    useEffect(() => {
+        const index = testCases?.findIndex((testCase) => testCase.id === selectTestId) ?? -1
+        if (selectTestId && index >= 0) {
+            setValue(index)
+            setSelectTestId(undefined)
+        }
+    }, [testCases, selectTestId]);
 
     const handleChange = (_: SyntheticEvent, newValue: number) => {
         setValue(newValue);
@@ -50,8 +63,12 @@ export const TestSnippetModal = ({snippetId, open, onClose}: TestSnippetModalPro
                               removeTestCase={(i) => removeTestCase(i)}
                     />
                 ))}
-                <TabPanel snippetId={snippetId} index={(testCases?.length ?? 0) + 1} value={value}
-                          setTestCase={(tc) => postTestCase(tc)}
+                <TabPanel key={`new-${newTestKey}`} snippetId={snippetId} index={(testCases?.length ?? 0) + 1} value={value}
+                          setTestCase={(tc) => postTestCase(tc).then((saved) => {
+                              // Clear the "new test" form and open the saved test in its own tab
+                              setNewTestKey((key) => key + 1)
+                              setSelectTestId(saved.id)
+                          })}
                 />
             </Box>
         </ModalWrapper>
