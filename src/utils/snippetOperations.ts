@@ -24,7 +24,8 @@ export interface SnippetOperations {
 
   getTestCases(snippetId: string): Promise<TestCase[]>
 
-  formatSnippet(snippet: string): Promise<string>
+  /** Formats with the rules of the given PrintScript version (the backend default when omitted). */
+  formatSnippet(snippet: string, version?: string): Promise<string>
 
   postTestCase(snippetId: string, testCase: Partial<TestCase>): Promise<TestCase>
 
@@ -32,7 +33,8 @@ export interface SnippetOperations {
 
   deleteSnippet(id: string): Promise<string>
 
-  testSnippet(snippetId: string, testCase: Partial<TestCase>): Promise<TestCaseResult>
+  /** Runs a stored test as it is saved. Readers can run tests; only OWNER/WRITE can change them. */
+  testSnippet(snippetId: string, testId: string): Promise<TestCaseResult>
 
   getFileTypes(): Promise<FileType[]>
 

@@ -101,8 +101,8 @@ export type TestCaseResult = "success" | "fail"
 export const useTestSnippet = (snippetId: string, {onSuccess}: {onSuccess?: () => void} = {}) => {
   const snippetOperations = useSnippetsOperations()
 
-  return useMutation<TestCaseResult, Error, Partial<TestCase>>(
-      (tc) => snippetOperations.testSnippet(snippetId, tc),
+  return useMutation<TestCaseResult, Error, string>(
+      (testId) => snippetOperations.testSnippet(snippetId, testId),
       {onSuccess}
   )
 }
@@ -144,8 +144,8 @@ export const useModifyLintingRules = ({onSuccess}: {onSuccess: () => void}) => {
 export const useFormatSnippet = () => {
   const snippetOperations = useSnippetsOperations()
 
-  return useMutation<string, Error, string>(
-      snippetContent => snippetOperations.formatSnippet(snippetContent)
+  return useMutation<string, Error, {content: string, version?: string}>(
+      ({content, version}) => snippetOperations.formatSnippet(content, version)
   );
 }
 

@@ -14,7 +14,7 @@ import {Bòx} from "../components/snippet-table/SnippetBox.tsx";
 import {BugReport, Delete, Download, Save, Share} from "@mui/icons-material";
 import {ShareSnippetModal} from "../components/snippet-detail/ShareSnippetModal.tsx";
 import {TestSnippetModal} from "../components/snippet-test/TestSnippetModal.tsx";
-import {Snippet} from "../utils/snippet.ts";
+import {canEditSnippet, isSnippetOwner, Snippet} from "../utils/snippet.ts";
 import {SnippetExecution} from "./SnippetExecution.tsx";
 import ReadMoreIcon from '@mui/icons-material/ReadMore';
 import {queryClient} from "../App.tsx";
@@ -65,6 +65,10 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
   const {mutate: formatSnippet, isLoading: isFormatLoading, data: formatSnippetData} = useFormatSnippet()
   const {mutate: updateSnippet, isLoading: isUpdateSnippetLoading} = useUpdateSnippetById({onSuccess: () => queryClient.invalidateQueries(['snippet', id])})
 
+  // The backend validates every request; these only hide what the user cannot do
+  const canEdit = canEditSnippet(snippet)
+  const isOwner = isSnippetOwner(snippet)
+
   useEffect(() => {
     if (snippet) {
       setCode(snippet.content);
@@ -96,12 +100,17 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
             <CircularProgress/>
           </>) : <>
             <Typography variant="h4" fontWeight={"bold"}>{snippet?.name ?? "Snippet"}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              PrintScript {snippet?.version ?? "?"}{snippet?.permission && snippet.permission !== 'OWNER' ? ` · shared with you (${snippet.permission === 'READ' ? 'read only' : 'can edit'})` : ''}
+            </Typography>
             <Box display="flex" flexDirection="row" gap="8px" padding="8px">
-              <Tooltip title={"Share"}>
-                <IconButton onClick={() => setShareModalOppened(true)}>
-                  <Share/>
-                </IconButton>
-              </Tooltip>
+              {isOwner && (
+                <Tooltip title={"Share"}>
+                  <IconButton onClick={() => setShareModalOppened(true)}>
+                    <Share/>
+                  </IconButton>
+                </Tooltip>
+              )}
               <Tooltip title={"Test"}>
                 <IconButton onClick={() => setTestModalOpened(true)}>
                   <BugReport/>
@@ -114,21 +123,25 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
               {/*  </IconButton>*/}
               {/*</Tooltip>*/}
               {/* TODO: we can implement a live mode*/}
-              <Tooltip title={"Format"}>
-                <IconButton onClick={() => formatSnippet(code, {onError: showError})} disabled={isFormatLoading}>
-                  <ReadMoreIcon />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={"Save changes"}>
-                <IconButton color={"primary"} onClick={() => updateSnippet({id: id, updateSnippet: {content: code}}, {onError: showError})} disabled={isUpdateSnippetLoading || snippet?.content === code} >
-                  <Save />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={"Delete"}>
-                <IconButton onClick={() => setDeleteConfirmationModalOpen(true)} >
-                  <Delete color={"error"} />
-                </IconButton>
-              </Tooltip>
+              {canEdit && (<>
+                <Tooltip title={"Format"}>
+                  <IconButton onClick={() => formatSnippet({content: code, version: snippet?.version}, {onError: showError})} disabled={isFormatLoading}>
+                    <ReadMoreIcon />
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title={"Save changes"}>
+                  <IconButton color={"primary"} onClick={() => updateSnippet({id: id, updateSnippet: {content: code}}, {onError: showError})} disabled={isUpdateSnippetLoading || snippet?.content === code} >
+                    <Save />
+                  </IconButton>
+                </Tooltip>
+              </>)}
+              {isOwner && (
+                <Tooltip title={"Delete"}>
+                  <IconButton onClick={() => setDeleteConfirmationModalOpen(true)} >
+                    <Delete color={"error"} />
+                  </IconButton>
+                </Tooltip>
+              )}
             </Box>
             <Box display={"flex"} gap={2}>
               <Bòx flex={1} height={"fit-content"} overflow={"none"} minHeight={"500px"} bgcolor={'black'} color={'white'} code={code}>
@@ -136,6 +149,7 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
                     value={code}
                     padding={10}
                     onValueChange={(code) => setCode(code)}
+                    readOnly={!canEdit}
                     highlight={(code) => highlight(code, languages.js, "javascript")}
                     maxLength={1000}
                     style={{
@@ -155,7 +169,7 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
         <ShareSnippetModal loading={loadingShare || isLoading} open={shareModalOppened}
                            onClose={() => setShareModalOppened(false)}
                            onShare={handleShareSnippet}/>
-        <TestSnippetModal snippetId={id} open={testModalOpened} onClose={() => setTestModalOpened(false)}/>
+        <TestSnippetModal snippetId={id} open={testModalOpened} onClose={() => setTestModalOpened(false)} readOnly={!canEdit}/>
         <DeleteConfirmationModal open={deleteConfirmationModalOpen} onClose={() => setDeleteConfirmationModalOpen(false)} id={snippet?.id ?? ""} setCloseDetails={handleCloseModal} />
       </Box>
   );

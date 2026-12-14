@@ -3,7 +3,6 @@ import {TestCase} from "../../types/TestCase.ts";
 import {Autocomplete, Box, Button, Chip, TextField, Typography} from "@mui/material";
 import {BugReport, Delete, Save} from "@mui/icons-material";
 import {useTestSnippet} from "../../utils/queries.tsx";
-import {queryClient} from "../../App.tsx";
 
 type TabPanelProps = {
     snippetId: string;
@@ -12,15 +11,27 @@ type TabPanelProps = {
     test?: TestCase;
     setTestCase: (test: Partial<TestCase>) => void;
     removeTestCase?: (testIndex: string) => void;
+    /** READ permission: the test can be run but not changed. */
+    readOnly?: boolean;
 }
 
-export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCase, removeTestCase}: TabPanelProps) => {
+const sameValues = (a: readonly string[] = [], b: readonly string[] = []) =>
+    a.length === b.length && a.every((value, i) => value === b[i])
+
+export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCase, removeTestCase, readOnly = false}: TabPanelProps) => {
     const [testData, setTestData] = useState<Partial<TestCase> | undefined>(initialTest);
 
-    // Testing saves the test first (the backend runs stored tests), so refresh the list
-    const {mutateAsync: testSnippet, data, error} = useTestSnippet(snippetId, {
-        onSuccess: () => queryClient.invalidateQueries(['testCases', snippetId])
-    });
+    // Runs the test as stored in the backend; it never saves first
+    const {mutateAsync: testSnippet, data, error} = useTestSnippet(snippetId);
+
+    // Edits not saved yet: running now would test the stored version, so ask to save first
+    const hasUnsavedChanges = !!initialTest && (
+        (testData?.name ?? '') !== initialTest.name ||
+        !sameValues(testData?.input, initialTest.input) ||
+        !sameValues(testData?.output, initialTest.output)
+    )
+    const testDisabledReason = !testData?.id ? "Save the test first"
+        : hasUnsavedChanges ? "Save your changes before running the test" : undefined
 
 
     return (
@@ -35,7 +46,7 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                 <Box sx={{px: 3}} display="flex" flexDirection="column" gap={2}>
                     <Box display="flex" flexDirection="column" gap={1}>
                         <Typography fontWeight="bold">Name</Typography>
-                        <TextField size="small" value={testData?.name}
+                        <TextField size="small" value={testData?.name ?? ''} disabled={readOnly}
                                    onChange={(e) => setTestData({...testData, name: e.target.value})}/>
                     </Box>
                     <Box display="flex" flexDirection="column" gap={1}>
@@ -46,6 +57,7 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                             id="tags-filled"
                             freeSolo
                             autoSelect
+                            disabled={readOnly}
                             value={testData?.input ?? []}
                             onChange={(_, value) => setTestData({...testData, input: value})}
                             renderTags={(value: readonly string[], getTagProps) =>
@@ -56,7 +68,7 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                             renderInput={(params) => (
                                 <TextField
                                     {...params}
-                                    helperText="One value per line, in order. Press Enter after each one"
+                                    helperText={readOnly ? undefined : "One value per line, in order. Press Enter after each one"}
                                 />
                             )}
                             options={[]}
@@ -70,6 +82,7 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                             id="tags-filled"
                             freeSolo
                             autoSelect
+                            disabled={readOnly}
                             value={testData?.output ?? []}
                             onChange={(_, value) => setTestData({...testData, output: value})}
                             renderTags={(value: readonly string[], getTagProps) =>
@@ -80,7 +93,7 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                             renderInput={(params) => (
                                 <TextField
                                     {...params}
-                                    helperText="One value per line, in order. Press Enter after each one"
+                                    helperText={readOnly ? undefined : "One value per line, in order. Press Enter after each one"}
                                 />
                             )}
                             options={[]}
@@ -88,20 +101,25 @@ export const TabPanel = ({snippetId, value, index, test: initialTest, setTestCas
                     </Box>
                     <Box display="flex" flexDirection="row" gap={1}>
                         {
-                            (testData?.id && removeTestCase) && (
+                            (testData?.id && removeTestCase && !readOnly) && (
                             <Button onClick={() => removeTestCase(testData?.id ?? "")} variant={"outlined"} color={"error"}
                                     startIcon={<Delete/>}>
                                 Remove
                             </Button>)
                         }
-                        <Button disabled={!testData?.name} onClick={() => setTestCase(testData ?? {})} variant={"outlined"} startIcon={<Save/>}>
-                            Save
-                        </Button>
-                        <Button disabled={!testData?.id} title={testData?.id ? undefined : "Save the test first"}
-                                onClick={() => testSnippet(testData ?? {}).catch(() => undefined)} variant={"contained"} startIcon={<BugReport/>}
-                                disableElevation>
-                            Test
-                        </Button>
+                        {!readOnly && (
+                            <Button disabled={!testData?.name || (!!initialTest && !hasUnsavedChanges)}
+                                    onClick={() => setTestCase(testData ?? {})} variant={"outlined"} startIcon={<Save/>}>
+                                Save
+                            </Button>
+                        )}
+                        <span title={testDisabledReason}>
+                            <Button disabled={!!testDisabledReason}
+                                    onClick={() => testSnippet(testData?.id ?? "").catch(() => undefined)} variant={"contained"} startIcon={<BugReport/>}
+                                    disableElevation>
+                                Test
+                            </Button>
+                        </span>
                         {data && (data === "success" ? <Chip label="Pass" color="success"/> :
                             <Chip label="Fail" color="error"/>)}
                         {error && <Chip label={error.message} color="warning" variant="outlined"/>}
