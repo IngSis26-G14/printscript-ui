@@ -1,0 +1,28 @@
+name: CI
+
+# Type-checks and builds the UI on each pull request and on pushes to the deployable branches.
+# (`npm run lint` is not enforced yet: the university template ships with lint errors.)
+on:
+  pull_request:
+  push:
+    branches: [master, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build (tsc + vite)
+        run: npm run build
