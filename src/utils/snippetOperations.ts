@@ -1,4 +1,4 @@
-import {CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from './snippet'
+import { CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet, SnippetFilters } from './snippet'
 import {PaginatedUsers} from "./users.ts";
 import {TestCase} from "../types/TestCase.ts";
 import {TestCaseResult} from "./queries.tsx";
@@ -6,7 +6,7 @@ import {FileType} from "../types/FileType.ts";
 import {Rule} from "../types/Rule.ts";
 
 export interface SnippetOperations {
-  listSnippetDescriptors(page: number,pageSize: number,sippetName?: string): Promise<PaginatedSnippets>
+  listSnippetDescriptors(page: number, pageSize: number, filters?: SnippetFilters): Promise<PaginatedSnippets>
 
   createSnippet(createSnippet: CreateSnippet): Promise<Snippet>
 
@@ -26,6 +26,9 @@ export interface SnippetOperations {
 
   /** Formats with the rules of the given PrintScript version (the backend default when omitted). */
   formatSnippet(snippet: string, version?: string): Promise<string>
+
+  /** The stored formatted version of a snippet (with its owner's format rules), to download. */
+  getFormattedSnippet(snippetId: string): Promise<string>
 
   postTestCase(snippetId: string, testCase: Partial<TestCase>): Promise<TestCase>
 

@@ -5,6 +5,7 @@ import {
   InputBase,
   Menu,
   MenuItem,
+  Select,
   styled,
   Table,
   TableBody,
@@ -17,7 +18,7 @@ import {AddSnippetModal} from "./AddSnippetModal.tsx";
 import {useRef, useState} from "react";
 import {Add, Search} from "@mui/icons-material";
 import {LoadingSnippetRow, SnippetRow} from "./SnippetRow.tsx";
-import {CreateSnippetWithLang, getFileLanguage, Snippet} from "../../utils/snippet.ts";
+import {CreateSnippetWithLang, getFileLanguage, Snippet, SnippetFilters} from "../../utils/snippet.ts";
 import {usePaginationContext} from "../../contexts/paginationContext.tsx";
 import {useSnackbarContext} from "../../contexts/snackbarContext.tsx";
 import {useGetFileTypes} from "../../utils/queries.tsx";
@@ -27,10 +28,12 @@ type SnippetTableProps = {
   snippets?: Snippet[];
   loading: boolean;
   handleSearchSnippet: (snippetName: string) => void;
+  filters: Omit<SnippetFilters, 'name'>;
+  onChangeFilters: (filters: Omit<SnippetFilters, 'name'>) => void;
 }
 
 export const SnippetTable = (props: SnippetTableProps) => {
-  const {snippets, handleClickSnippet, loading,handleSearchSnippet} = props;
+  const {snippets, handleClickSnippet, loading, handleSearchSnippet, filters, onChangeFilters} = props;
   const [addModalOpened, setAddModalOpened] = useState(false);
   const [popoverMenuOpened, setPopoverMenuOpened] = useState(false)
   const [snippet, setSnippet] = useState<CreateSnippetWithLang | undefined>()
@@ -79,13 +82,35 @@ export const SnippetTable = (props: SnippetTableProps) => {
           <Box sx={{background: 'white', width: '30%', display: 'flex'}}>
             <InputBase
                 sx={{ml: 1, flex: 1}}
-                placeholder="Search FileType"
+                placeholder="Search by name"
                 inputProps={{'aria-label': 'search'}}
                 onChange={e => handleSearchSnippet(e.target.value)}
             />
             <IconButton type="button" sx={{p: '10px'}} aria-label="search">
               <Search/>
             </IconButton>
+          </Box>
+          <Box display="flex" gap={1} alignItems="center">
+            <Select size="small" value={filters.scope ?? 'all'} sx={{background: 'white'}} inputProps={{'aria-label': 'owner'}}
+                    onChange={(e) => onChangeFilters({...filters, scope: e.target.value as SnippetFilters['scope']})}>
+              <MenuItem value="all">All snippets</MenuItem>
+              <MenuItem value="owned">Created by me</MenuItem>
+              <MenuItem value="shared">Shared with me</MenuItem>
+            </Select>
+            <Select size="small" value={filters.compliance ?? 'all'} sx={{background: 'white'}} inputProps={{'aria-label': 'conformance'}}
+                    onChange={(e) => onChangeFilters({...filters, compliance: e.target.value as SnippetFilters['compliance']})}>
+              <MenuItem value="all">Any conformance</MenuItem>
+              <MenuItem value="valid">Compliant</MenuItem>
+              <MenuItem value="invalid">Not compliant</MenuItem>
+              <MenuItem value="pending">Pending</MenuItem>
+            </Select>
+            <Select size="small" value={filters.sort ?? 'newest'} sx={{background: 'white'}} inputProps={{'aria-label': 'sort'}}
+                    onChange={(e) => onChangeFilters({...filters, sort: e.target.value as SnippetFilters['sort']})}>
+              <MenuItem value="newest">Newest first</MenuItem>
+              <MenuItem value="oldest">Oldest first</MenuItem>
+              <MenuItem value="name">Name (A-Z)</MenuItem>
+              <MenuItem value="compliance">Conformance (compliant first)</MenuItem>
+            </Select>
           </Box>
           <Button ref={popoverRef} variant="contained" disableRipple sx={{boxShadow: 0}}
                   onClick={() => setPopoverMenuOpened(true)}>

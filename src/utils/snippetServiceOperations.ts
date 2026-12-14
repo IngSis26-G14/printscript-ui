@@ -1,7 +1,7 @@
 import axios, {AxiosError, AxiosInstance} from 'axios'
 import autoBind from 'auto-bind'
 import {SnippetOperations} from './snippetOperations'
-import {ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, SnippetPermission, UpdateSnippet} from './snippet'
+import {ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, SnippetFilters, SnippetPermission, SnippetSort, UpdateSnippet} from './snippet'
 import {PaginatedUsers} from './users.ts'
 import {TestCase} from '../types/TestCase.ts'
 import {TestCaseResult} from './queries.tsx'
@@ -71,9 +71,17 @@ const toPermission = (permission?: string): SnippetPermission | undefined => {
   return value === 'OWNER' || value === 'WRITE' || value === 'READ' ? value : undefined
 }
 
+const SORT_PARAMS: Record<SnippetSort, { sortBy: string, direction: 'asc' | 'desc' }> = {
+  newest: {sortBy: 'createdAt', direction: 'desc'},
+  oldest: {sortBy: 'createdAt', direction: 'asc'},
+  name: {sortBy: 'name', direction: 'asc'},
+  compliance: {sortBy: 'compliance', direction: 'asc'},
+}
+
 const toSnippet = (response: SnippetSummaryResponse & { permission?: string }, content = ''): Snippet => ({
   id: response.id,
   name: response.name,
+  description: response.description ?? undefined,
   content,
   language: response.language,
   extension: response.extension,
@@ -155,9 +163,16 @@ export class SnippetServiceOperations implements SnippetOperations {
 
   // ---- Snippets ----------------------------------------------------------------------------
 
-  async listSnippetDescriptors(page: number, pageSize: number, snippetName?: string): Promise<PaginatedSnippets> {
+  async listSnippetDescriptors(page: number, pageSize: number, filters: SnippetFilters = {}): Promise<PaginatedSnippets> {
     const {data} = await this.client.get<PaginatedSnippetsResponse>('/snippets', {
-      params: {page, pageSize, name: snippetName || undefined},
+      params: {
+        page,
+        pageSize,
+        name: filters.name || undefined,
+        scope: filters.scope ?? 'all',
+        compliance: filters.compliance ?? 'all',
+        ...SORT_PARAMS[filters.sort ?? 'newest'],
+      },
     })
     return {
       page: data.page,
@@ -188,8 +203,13 @@ export class SnippetServiceOperations implements SnippetOperations {
     }
   }
 
+  /** Sends only the fields present: content, name and/or description. */
   async updateSnippetById(id: string, updateSnippet: UpdateSnippet): Promise<Snippet> {
-    await this.client.put(`/snippets/${id}`, {content: updateSnippet.content})
+    await this.client.put(`/snippets/${id}`, {
+      content: updateSnippet.content,
+      name: updateSnippet.name,
+      description: updateSnippet.description,
+    })
     return this.requireSnippet(id)
   }
 
@@ -252,6 +272,34 @@ export class SnippetServiceOperations implements SnippetOperations {
       throw new Error(data.errors.map(describeError).join('\n') || 'Could not format the snippet')
     }
     return data.formattedCode
+  }
+
+  /**
+   * Downloads the stored formatted version. If the snippet was never formatted (404) and the user
+   * is the owner, formats it now with the owner's rules (which also stores it).
+   */
+  async getFormattedSnippet(snippetId: string): Promise<string> {
+    try {
+      const {data} = await this.client.get<string>(`/snippets/${snippetId}/download`, {
+        params: {variant: 'formatted'},
+        responseType: 'text',
+      })
+      return data
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error
+    }
+    try {
+      const {data} = await this.client.post<FormatResponse>(`/snippets/${snippetId}/format`)
+      if (!data.success || data.formattedCode == null) {
+        throw new Error(data.errors.map(describeError).join('\n') || 'Could not format the snippet')
+      }
+      return data.formattedCode
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 403) {
+        throw new ApiError('The owner has not formatted this snippet yet', 404)
+      }
+      throw error
+    }
   }
 
   async getFileTypes(): Promise<FileType[]> {

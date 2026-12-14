@@ -17,8 +17,23 @@ export type CreateSnippet = {
 
 export type CreateSnippetWithLang = CreateSnippet & { language: string }
 
+/** Partial update: only the fields present change. */
 export type UpdateSnippet = {
-  content: string
+  content?: string
+  name?: string
+  /** An empty string clears it. */
+  description?: string
+}
+
+/** List order. `compliance` shows valid snippets first, then pending, then invalid. */
+export type SnippetSort = 'newest' | 'oldest' | 'name' | 'compliance'
+
+export type SnippetFilters = {
+  name?: string
+  /** all: owned and shared with me */
+  scope?: 'all' | 'owned' | 'shared'
+  compliance?: 'all' | 'valid' | 'invalid' | 'pending'
+  sort?: SnippetSort
 }
 
 export type Snippet = CreateSnippet & {
@@ -31,6 +46,7 @@ export type SnippetPermission = 'OWNER' | 'WRITE' | 'READ'
 type SnippetStatus = {
   compliance: ComplianceEnum;
   author: string;
+  description?: string;
   /** PrintScript version the snippet was created with (e.g. "1.0", "1.1"). */
   version?: string;
   /** Only present when the snippet is fetched by id (the list endpoint does not include it). */

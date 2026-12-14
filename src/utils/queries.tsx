@@ -1,5 +1,5 @@
 import {useMutation, UseMutationResult, useQuery} from 'react-query';
-import {CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from './snippet.ts';
+import { CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet, SnippetFilters } from './snippet.ts';
 import {SnippetOperations} from "./snippetOperations.ts";
 import {PaginatedUsers} from "./users.ts";
 import {TestCase} from "../types/TestCase.ts";
@@ -19,10 +19,16 @@ export const useSnippetsOperations = () => {
   )
 }
 
-export const useGetSnippets = (page: number = 0, pageSize: number = 10, snippetName?: string) => {
+export const useGetSnippets = (page: number = 0, pageSize: number = 10, filters: SnippetFilters = {}) => {
   const snippetOperations = useSnippetsOperations()
 
-  return useQuery<PaginatedSnippets, Error>(['listSnippets', page,pageSize,snippetName], () => snippetOperations.listSnippetDescriptors(page, pageSize,snippetName));
+  return useQuery<PaginatedSnippets, Error>(['listSnippets', page, pageSize, filters], () => snippetOperations.listSnippetDescriptors(page, pageSize, filters));
+};
+
+export const useGetFormattedSnippet = () => {
+  const snippetOperations = useSnippetsOperations()
+
+  return useMutation<string, Error, string>((snippetId) => snippetOperations.getFormattedSnippet(snippetId));
 };
 
 export const useGetSnippetById = (id: string) => {

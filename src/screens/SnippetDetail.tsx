@@ -4,14 +4,15 @@ import {highlight, languages} from "prismjs";
 import "prismjs/components/prism-clike";
 import "prismjs/components/prism-javascript";
 import "prismjs/themes/prism-okaidia.css";
-import {Alert, Box, CircularProgress, IconButton, Tooltip, Typography} from "@mui/material";
+import {Alert, Box, CircularProgress, IconButton, Menu, MenuItem, Tooltip, Typography} from "@mui/material";
 import CloseIcon from '@mui/icons-material/Close';
 import {
   useUpdateSnippetById
 } from "../utils/queries.tsx";
-import {useFormatSnippet, useGetSnippetById, useShareSnippet} from "../utils/queries.tsx";
+import {useFormatSnippet, useGetFormattedSnippet, useGetSnippetById, useShareSnippet} from "../utils/queries.tsx";
 import {Bòx} from "../components/snippet-table/SnippetBox.tsx";
-import {BugReport, Delete, Download, Save, Share} from "@mui/icons-material";
+import {BugReport, Delete, Download, Edit, Save, Share} from "@mui/icons-material";
+import {EditSnippetInfoModal} from "../components/snippet-detail/EditSnippetInfoModal.tsx";
 import {ShareSnippetModal} from "../components/snippet-detail/ShareSnippetModal.tsx";
 import {TestSnippetModal} from "../components/snippet-test/TestSnippetModal.tsx";
 import {canEditSnippet, isSnippetOwner, Snippet} from "../utils/snippet.ts";
@@ -26,26 +27,45 @@ type SnippetDetailProps = {
   handleCloseModal: () => void;
 }
 
-const DownloadButton = ({snippet}: { snippet?: Snippet }) => {
+const saveFile = (fileName: string, content: string) => {
+  const url = URL.createObjectURL(new Blob([content], {type: 'text/plain'}))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+/** Downloads the saved code or its formatted version (with the owner's format rules). */
+const DownloadButton = ({snippet, onError}: { snippet?: Snippet, onError: (error: Error) => void }) => {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const {mutate: getFormatted, isLoading} = useGetFormattedSnippet()
   if (!snippet) return null;
-  const file = new Blob([snippet.content], {type: 'text/plain'});
+
+  const downloadOriginal = () => {
+    setAnchor(null)
+    saveFile(`${snippet.name}.${snippet.extension}`, snippet.content)
+  }
+  const downloadFormatted = () => {
+    setAnchor(null)
+    getFormatted(snippet.id, {
+      onSuccess: (formatted) => saveFile(`${snippet.name}.formatted.${snippet.extension}`, formatted),
+      onError,
+    })
+  }
 
   return (
-    <Tooltip title={"Download"}>
-      <IconButton sx={{
-        cursor: "pointer"
-      }}>
-        <a download={`${snippet.name}.${snippet.extension}`} target="_blank"
-           rel="noreferrer" href={URL.createObjectURL(file)} style={{
-          textDecoration: "none",
-          color: "inherit",
-          display: 'flex',
-          alignItems: 'center',
-        }}>
-          <Download/>
-        </a>
-      </IconButton>
-    </Tooltip>
+    <>
+      <Tooltip title={"Download"}>
+        <IconButton onClick={(e) => setAnchor(e.currentTarget)} disabled={isLoading}>
+          {isLoading ? <CircularProgress size={24}/> : <Download/>}
+        </IconButton>
+      </Tooltip>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+        <MenuItem onClick={downloadOriginal}>Original</MenuItem>
+        <MenuItem onClick={downloadFormatted}>Formatted</MenuItem>
+      </Menu>
+    </>
   )
 }
 
@@ -57,13 +77,27 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
   const [shareModalOppened, setShareModalOppened] = useState(false)
   const [deleteConfirmationModalOpen, setDeleteConfirmationModalOpen] = useState(false)
   const [testModalOpened, setTestModalOpened] = useState(false);
+  const [editInfoModalOpened, setEditInfoModalOpened] = useState(false);
 
   const {data: snippet, isLoading} = useGetSnippetById(id);
   const {mutate: shareSnippet, isLoading: loadingShare} = useShareSnippet()
   const {createSnackbar} = useSnackbarContext()
   const showError = (error: Error) => createSnackbar('error', error.message)
   const {mutate: formatSnippet, isLoading: isFormatLoading, data: formatSnippetData} = useFormatSnippet()
-  const {mutate: updateSnippet, isLoading: isUpdateSnippetLoading} = useUpdateSnippetById({onSuccess: () => queryClient.invalidateQueries(['snippet', id])})
+  const {mutate: updateSnippet, isLoading: isUpdateSnippetLoading} = useUpdateSnippetById({onSuccess: () => {
+    queryClient.invalidateQueries(['snippet', id])
+    queryClient.invalidateQueries(['listSnippets'])
+  }})
+
+  const handleSaveInfo = ({name, description}: { name: string, description: string }) => {
+    updateSnippet({id, updateSnippet: {name, description}}, {
+      onSuccess: () => {
+        setEditInfoModalOpened(false)
+        createSnackbar('success', 'Snippet updated')
+      },
+      onError: showError,
+    })
+  }
 
   // The backend validates every request; these only hide what the user cannot do
   const canEdit = canEditSnippet(snippet)
@@ -99,7 +133,17 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
             <Typography fontWeight={"bold"} mb={2} variant="h4">Loading...</Typography>
             <CircularProgress/>
           </>) : <>
-            <Typography variant="h4" fontWeight={"bold"}>{snippet?.name ?? "Snippet"}</Typography>
+            <Box display="flex" alignItems="center" gap={1}>
+              <Typography variant="h4" fontWeight={"bold"}>{snippet?.name ?? "Snippet"}</Typography>
+              {canEdit && (
+                <Tooltip title={"Edit name and description"}>
+                  <IconButton onClick={() => setEditInfoModalOpened(true)}>
+                    <Edit/>
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
+            {snippet?.description && <Typography>{snippet.description}</Typography>}
             <Typography variant="body2" color="text.secondary">
               PrintScript {snippet?.version ?? "?"}{snippet?.permission && snippet.permission !== 'OWNER' ? ` · shared with you (${snippet.permission === 'READ' ? 'read only' : 'can edit'})` : ''}
             </Typography>
@@ -116,7 +160,7 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
                   <BugReport/>
                 </IconButton>
               </Tooltip>
-              <DownloadButton snippet={snippet}/>
+              <DownloadButton snippet={snippet} onError={showError}/>
               {/*<Tooltip title={runSnippet ? "Stop run" : "Run"}>*/}
               {/*  <IconButton onClick={() => setRunSnippet(!runSnippet)}>*/}
               {/*    {runSnippet ? <StopRounded/> : <PlayArrow/>}*/}
@@ -169,6 +213,9 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
         <ShareSnippetModal loading={loadingShare || isLoading} open={shareModalOppened}
                            onClose={() => setShareModalOppened(false)}
                            onShare={handleShareSnippet}/>
+        <EditSnippetInfoModal open={editInfoModalOpened} name={snippet?.name ?? ''} description={snippet?.description}
+                              loading={isUpdateSnippetLoading} onClose={() => setEditInfoModalOpened(false)}
+                              onSave={handleSaveInfo}/>
         <TestSnippetModal snippetId={id} open={testModalOpened} onClose={() => setTestModalOpened(false)} readOnly={!canEdit}/>
         <DeleteConfirmationModal open={deleteConfirmationModalOpen} onClose={() => setDeleteConfirmationModalOpen(false)} id={snippet?.id ?? ""} setCloseDetails={handleCloseModal} />
       </Box>
