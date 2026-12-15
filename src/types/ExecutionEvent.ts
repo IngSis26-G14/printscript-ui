@@ -1,11 +1,27 @@
 export type ExecutionCommand =
   | {type: 'START'; accessToken: string; snippetId: string}
+  | {type: 'START_TEST'; accessToken: string; snippetId: string; testId: string}
   | {type: 'INPUT'; requestId: number; value: string}
   | {type: 'CANCEL'}
 
 export type TerminalType = 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'TIMED_OUT'
 
+export type ProgressiveTestResult = {
+  testId: string
+  status: 'passed' | 'failed'
+  actualOutput: string[]
+  expectedOutput: string[]
+  errors: string[]
+  durationMs: number
+  logId: string
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(item => typeof item === 'string')
+}
+
 export type ExecutionEvent =
+  | {type: 'TEST_RESULT'; result: ProgressiveTestResult}
   | {type: 'OUTPUT'; text: string}
   | {type: 'INPUT_REQUIRED'; requestId: number; text: string}
   | {type: TerminalType; text?: string; errors: string[]}
@@ -35,6 +51,27 @@ export function decodeExecutionEvent(raw: unknown): ExecutionEvent {
           !Number.isSafeInteger(event.requestId) || event.requestId <= 0 ||
           typeof event.text !== 'string') break
       return {type: 'INPUT_REQUIRED', requestId: event.requestId, text: event.text}
+    case 'TEST_RESULT': {
+      const raw = event.result
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) break
+      const r = raw as Record<string, unknown>
+      if (typeof r.testId !== 'string' || !r.testId ||
+          typeof r.logId !== 'string' || !r.logId ||
+          (r.status !== 'passed' && r.status !== 'failed') ||
+          !isStringArray(r.actualOutput) || !isStringArray(r.expectedOutput) ||
+          typeof r.durationMs !== 'number' || !Number.isSafeInteger(r.durationMs) || r.durationMs < 0 ||
+          !Array.isArray(r.errors)) break
+      const errors: string[] = []
+      for (const error of r.errors) {
+        if (!error || typeof error !== 'object' || typeof error.message !== 'string') {
+          throw new Error('Invalid test error')
+        }
+        errors.push(error.message)
+      }
+      return {type: 'TEST_RESULT', result: {testId: r.testId, logId: r.logId,
+        status: r.status, actualOutput: r.actualOutput, expectedOutput: r.expectedOutput,
+        errors, durationMs: r.durationMs}}
+    }
     case 'COMPLETED':
     case 'FAILED':
     case 'CANCELLED':

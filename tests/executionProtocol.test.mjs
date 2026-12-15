@@ -38,3 +38,21 @@ test('input bounds match backend and empty input is allowed', () => {
   assert.equal(isValidInput('a\nb'), false)
   assert.equal(isValidInput('a\rb'), false)
 })
+
+
+test('progressive test result preserves ordered output and persisted identity', () => {
+  const result = {testId: 'test-id', status: 'passed', actualOutput: ['a', '', 'b'],
+    expectedOutput: ['a', '', 'b'], errors: [], durationMs: 5, logId: 'log-id'}
+  assert.deepEqual(decodeExecutionEvent(JSON.stringify({type: 'TEST_RESULT', result})),
+    {type: 'TEST_RESULT', result})
+  const failed = {...result, status: 'failed', errors: [{message: 'Runtime error'}]}
+  assert.deepEqual(decodeExecutionEvent(JSON.stringify({type: 'TEST_RESULT', result: failed})).result.errors,
+    ['Runtime error'])
+})
+test('malformed progressive test results are rejected', () => {
+  const valid = {testId: 't', status: 'passed', actualOutput: [], expectedOutput: [], errors: [], durationMs: 0, logId: 'l'}
+  for (const result of [null, {}, {...valid, status: 'success'}, {...valid, actualOutput: [3]},
+    {...valid, expectedOutput: null}, {...valid, errors: [null]}, {...valid, durationMs: -1}, {...valid, logId: ''}]) {
+    assert.throws(() => decodeExecutionEvent(JSON.stringify({type: 'TEST_RESULT', result})))
+  }
+})

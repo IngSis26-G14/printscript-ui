@@ -3,6 +3,7 @@ import {ModalWrapper} from "../common/ModalWrapper.tsx";
 import {SyntheticEvent, useEffect, useState} from "react";
 import {AddRounded} from "@mui/icons-material";
 import {useGetTestCases, usePostTestCase, useRemoveTestCase} from "../../utils/queries.tsx";
+import {useSnippetExecution} from "../../hooks/useSnippetExecution.ts";
 import {TabPanel} from "./TabPanel.tsx";
 import {queryClient} from "../../App.tsx";
 
@@ -16,6 +17,7 @@ type TestSnippetModalProps = {
 
 export const TestSnippetModal = ({snippetId, open, onClose, readOnly = false}: TestSnippetModalProps) => {
     const [value, setValue] = useState(0);
+    const execution = useSnippetExecution(snippetId);
     // Remounting the "new test" panel clears its form after it is saved
     const [newTestKey, setNewTestKey] = useState(0);
     // Id of a just-created test to select once the refreshed list contains it
@@ -36,7 +38,7 @@ export const TestSnippetModal = ({snippetId, open, onClose, readOnly = false}: T
     }, [testCases, selectTestId]);
 
     const handleChange = (_: SyntheticEvent, newValue: number) => {
-        setValue(newValue);
+        if (!execution.busy) setValue(newValue);
     };
 
     return (
@@ -53,10 +55,10 @@ export const TestSnippetModal = ({snippetId, open, onClose, readOnly = false}: T
                     sx={{borderRight: 1, borderColor: 'divider'}}
                 >
                     {testCases?.map((testCase) => (
-                        <Tab key={testCase.id} label={testCase.name}/>
+                        <Tab key={testCase.id} label={testCase.name} disabled={execution.busy}/>
                     ))}
                     {!readOnly && (
-                        <IconButton disableRipple onClick={() => setValue((testCases?.length ?? 0) + 1)}>
+                        <IconButton disabled={execution.busy} disableRipple onClick={() => setValue((testCases?.length ?? 0) + 1)}>
                             <AddRounded />
                         </IconButton>
                     )}
@@ -65,13 +67,13 @@ export const TestSnippetModal = ({snippetId, open, onClose, readOnly = false}: T
                     <Typography sx={{px: 3}} color="text.secondary">This snippet has no tests yet.</Typography>
                 )}
                 {testCases?.map((testCase, index) => (
-                    <TabPanel key={testCase.id} snippetId={snippetId} index={index} value={value} test={testCase}
+                    <TabPanel key={testCase.id} execution={execution} index={index} value={value} test={testCase}
                               setTestCase={(tc) => postTestCase(tc)}
                               removeTestCase={(i) => removeTestCase(i)}
                               readOnly={readOnly}
                     />
                 ))}
-                {!readOnly && <TabPanel key={`new-${newTestKey}`} snippetId={snippetId} index={(testCases?.length ?? 0) + 1} value={value}
+                {!readOnly && <TabPanel key={`new-${newTestKey}`} execution={execution} index={(testCases?.length ?? 0) + 1} value={value}
                           setTestCase={(tc) => postTestCase(tc).then((saved) => {
                               // Clear the "new test" form and open the saved test in its own tab
                               setNewTestKey((key) => key + 1)

@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {useAuth0} from '@auth0/auth0-react'
 import {decodeExecutionEvent, executionUrl, isValidInput} from '../types/ExecutionEvent.ts'
-import type {ExecutionCommand, TerminalType} from '../types/ExecutionEvent.ts'
+import type {ExecutionCommand, TerminalType, ProgressiveTestResult} from '../types/ExecutionEvent.ts'
 
 type Phase = 'idle' | 'connecting' | 'running' | 'waiting' | 'cancelling' |
   'completed' | 'failed' | 'cancelled' | 'timed_out'
@@ -37,6 +37,8 @@ export function useSnippetExecution(snippetId: string) {
   const [output, setOutput] = useState<string[]>([])
   const [pending, setPending] = useState<number | null>(null)
   const [message, setMessage] = useState('')
+  const [testId, setTestId] = useState<string | null>(null)
+  const [result, setResult] = useState<ProgressiveTestResult | null>(null)
 
   // The component is keyed by snippet ID. Dispose on unmount, including StrictMode cleanup.
   useEffect(() => () => {
@@ -67,10 +69,12 @@ export function useSnippetExecution(snippetId: string) {
     }
   }
 
-  const start = async () => {
+  const start = async (storedTestId?: string) => {
     if (!snippetId || active.current) return
     const session: Session = {socket: null, ready: false, pending: null, cancelling: false, timer: null}
     active.current = session
+    setTestId(storedTestId ?? null)
+    setResult(null)
     setOutput([])
     setPending(null)
     setMessage('')
@@ -82,7 +86,10 @@ export function useSnippetExecution(snippetId: string) {
       const socket = new WebSocket(executionUrl(window.location.origin))
       session.socket = socket
       socket.onopen = () => {
-        if (!send(session, {type: 'START', snippetId, accessToken})) return
+        const command: ExecutionCommand = storedTestId
+          ? {type: 'START_TEST', snippetId, testId: storedTestId, accessToken}
+          : {type: 'START', snippetId, accessToken}
+        if (!send(session, command)) return
         if (session.timer !== null) clearTimeout(session.timer)
         session.timer = null
         setPhase('running')
@@ -96,7 +103,15 @@ export function useSnippetExecution(snippetId: string) {
               session.ready = true
               setOutput(previous => [...previous, data.text])
               break
+            case 'TEST_RESULT':
+              if (!storedTestId || data.result.testId !== storedTestId) {
+                throw new Error('Unexpected test result')
+              }
+              setResult(data.result)
+              finish(session, 'completed', data.result.status === 'passed' ? 'Test passed.' : 'Test failed.')
+              break
             case 'INPUT_REQUIRED':
+              if (storedTestId) throw new Error('Unexpected manual input request during test')
               session.ready = true
               if (session.cancelling) break
               session.pending = data.requestId
@@ -105,6 +120,7 @@ export function useSnippetExecution(snippetId: string) {
               setPhase('waiting')
               break
             default:
+              if (storedTestId && data.type === 'COMPLETED') throw new Error('Missing test result')
               finish(session, terminalPhase[data.type],
                 [data.text, ...data.errors].filter(Boolean).join('\n') ||
                 ({COMPLETED: 'Execution completed.', FAILED: 'Execution failed.',
@@ -154,5 +170,5 @@ export function useSnippetExecution(snippetId: string) {
   }
 
   const busy = phase === 'connecting' || phase === 'running' || phase === 'waiting' || phase === 'cancelling'
-  return {phase, output, pending, message, busy, start, submitInput, cancel}
+  return {phase, output, pending, message, busy, start, submitInput, cancel, testId, result}
 }

@@ -218,7 +218,7 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
         <EditSnippetInfoModal open={editInfoModalOpened} name={snippet?.name ?? ''} description={snippet?.description}
                               loading={isUpdateSnippetLoading} onClose={() => setEditInfoModalOpened(false)}
                               onSave={handleSaveInfo}/>
-        <TestSnippetModal snippetId={id} open={testModalOpened} onClose={() => setTestModalOpened(false)} readOnly={!canEdit}/>
+        {testModalOpened && <TestSnippetModal key={id} snippetId={id} open={true} onClose={() => setTestModalOpened(false)} readOnly={!canEdit}/>}
         <DeleteConfirmationModal open={deleteConfirmationModalOpen} onClose={() => setDeleteConfirmationModalOpen(false)} id={snippet?.id ?? ""} setCloseDetails={handleCloseModal} />
       </Box>
   );
