@@ -89,8 +89,8 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
     queryClient.invalidateQueries(['listSnippets'])
   }})
 
-  const handleSaveInfo = ({name, description}: { name: string, description: string }) => {
-    updateSnippet({id, updateSnippet: {name, description}}, {
+  const handleSaveInfo = (info: { name: string, description: string, version?: string }) => {
+    updateSnippet({id, updateSnippet: info}, {
       onSuccess: () => {
         setEditInfoModalOpened(false)
         createSnackbar('success', 'Snippet updated')
@@ -143,7 +143,7 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
             <Box display="flex" alignItems="center" gap={1}>
               <Typography variant="h4" fontWeight={"bold"}>{snippet?.name ?? "Snippet"}</Typography>
               {canEdit && (
-                <Tooltip title={"Edit name and description"}>
+                <Tooltip title={"Edit snippet details"}>
                   <IconButton onClick={() => setEditInfoModalOpened(true)}>
                     <Edit/>
                   </IconButton>
@@ -248,6 +248,7 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
                            onClose={() => setShareModalOppened(false)}
                            onShare={handleShareSnippet}/>}
         <EditSnippetInfoModal open={editInfoModalOpened} name={snippet?.name ?? ''} description={snippet?.description}
+                              version={snippet?.version}
                               loading={isUpdateSnippetLoading} onClose={() => setEditInfoModalOpened(false)}
                               onSave={handleSaveInfo}/>
         {testModalOpened && <TestSnippetModal key={id} snippetId={id} open={true} onClose={() => setTestModalOpened(false)} readOnly={!canEdit}/>}

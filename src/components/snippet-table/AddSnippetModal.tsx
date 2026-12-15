@@ -8,6 +8,7 @@ import {
     MenuItem,
     Select,
     SelectChangeEvent,
+    TextField,
     Typography
 } from "@mui/material";
 import {highlight, languages} from "prismjs";
@@ -18,7 +19,7 @@ import "prismjs/components/prism-clike";
 import "prismjs/components/prism-javascript";
 import "prismjs/themes/prism-okaidia.css";
 import {Save} from "@mui/icons-material";
-import {CreateSnippet, CreateSnippetWithLang} from "../../utils/snippet.ts";
+import {CreateSnippet, CreateSnippetWithLang, DEFAULT_PRINTSCRIPT_VERSION, PRINTSCRIPT_VERSIONS} from "../../utils/snippet.ts";
 import {ModalWrapper} from "../common/ModalWrapper.tsx";
 import {useCreateSnippet, useGetFileTypes} from "../../utils/queries.tsx";
 import {queryClient} from "../../App.tsx";
@@ -32,6 +33,8 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
     const [language, setLanguage] = useState(defaultSnippet?.language ?? "");
     const [code, setCode] = useState(defaultSnippet?.content ?? "");
     const [snippetName, setSnippetName] = useState(defaultSnippet?.name ?? "")
+    const [description, setDescription] = useState(defaultSnippet?.description ?? "")
+    const [version, setVersion] = useState(defaultSnippet?.version ?? DEFAULT_PRINTSCRIPT_VERSION)
     const {mutateAsync: createSnippet, isLoading: loadingSnippet} = useCreateSnippet({
         onSuccess: () => queryClient.invalidateQueries('listSnippets')
     })
@@ -46,6 +49,8 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
     const handleCreateSnippet = async () => {
         const newSnippet: CreateSnippet = {
             name: snippetName,
+            description,
+            version,
             content: code,
             language: language,
             extension: fileTypes?.find((f) => f.language === language)?.extension ?? "prs"
@@ -118,6 +123,14 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
                         ))
                     }
                 </Select>
+            </Box>
+            <Box display="flex" gap={2}>
+                <TextField label="Description" size="small" fullWidth value={description}
+                           inputProps={{maxLength: 255}} onChange={e => setDescription(e.target.value)}/>
+                <TextField select size="small" label="Version" value={version} sx={{minWidth: 100}}
+                           onChange={e => setVersion(e.target.value)}>
+                    {PRINTSCRIPT_VERSIONS.map(v => <MenuItem key={v} value={v}>{v}</MenuItem>)}
+                </TextField>
             </Box>
             <InputLabel>Code Snippet</InputLabel>
             <Box width={"100%"} sx={{

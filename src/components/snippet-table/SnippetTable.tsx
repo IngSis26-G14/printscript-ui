@@ -117,6 +117,7 @@ export const SnippetTable = (props: SnippetTableProps) => {
               <MenuItem value="newest">Newest first</MenuItem>
               <MenuItem value="oldest">Oldest first</MenuItem>
               <MenuItem value="name">Name (A-Z)</MenuItem>
+              <MenuItem value="language">Language (A-Z)</MenuItem>
               <MenuItem value="compliance">Conformance (compliant first)</MenuItem>
             </Select>
           </Box>

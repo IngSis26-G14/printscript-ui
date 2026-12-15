@@ -1,16 +1,13 @@
 import axios, {AxiosError, AxiosInstance} from 'axios'
 import autoBind from 'auto-bind'
 import {SnippetOperations} from './snippetOperations'
-import {creationReceipt, CreationReceipt, ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, SnippetFilters, SnippetPermission, SnippetSort, UpdateSnippet} from './snippet'
+import {creationPayload, creationReceipt, CreationReceipt, ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, SnippetFilters, SnippetPermission, SnippetSort, UpdateSnippet} from './snippet'
 import {PaginatedUsers} from './users.ts'
 import {TestCase} from '../types/TestCase.ts'
 import {TestCaseResult} from './queries.tsx'
 import {FileType} from '../types/FileType.ts'
 import {Rule} from '../types/Rule.ts'
 import {BACKEND_URL} from './constants.ts'
-
-/** Version of PrintScript new snippets are created with (the UI has no version picker). */
-const DEFAULT_PRINTSCRIPT_VERSION = '1.1'
 
 // ---- SnippetService response shapes --------------------------------------------------------
 
@@ -76,6 +73,7 @@ const SORT_PARAMS: Record<SnippetSort, { sortBy: string, direction: 'asc' | 'des
   newest: {sortBy: 'createdAt', direction: 'desc'},
   oldest: {sortBy: 'createdAt', direction: 'asc'},
   name: {sortBy: 'name', direction: 'asc'},
+  language: {sortBy: 'language', direction: 'asc'},
   compliance: {sortBy: 'compliance', direction: 'asc'},
 }
 
@@ -186,13 +184,7 @@ export class SnippetServiceOperations implements SnippetOperations {
   }
 
   async createSnippet(createSnippet: CreateSnippet): Promise<CreationReceipt> {
-    const {data, status} = await this.client.post<unknown>('/snippets', {
-      name: createSnippet.name,
-      description: '',
-      code: createSnippet.content,
-      languageName: createSnippet.language,
-      version: DEFAULT_PRINTSCRIPT_VERSION,
-    })
+    const {data, status} = await this.client.post<unknown>('/snippets', creationPayload(createSnippet))
     return creationReceipt(status, data)
   }
 
@@ -206,12 +198,13 @@ export class SnippetServiceOperations implements SnippetOperations {
     }
   }
 
-  /** Sends only the fields present: content, name and/or description. */
+  /** Omitted fields keep their saved values. */
   async updateSnippetById(id: string, updateSnippet: UpdateSnippet): Promise<Snippet> {
     await this.client.put(`/snippets/${id}`, {
       content: updateSnippet.content,
       name: updateSnippet.name,
       description: updateSnippet.description,
+      version: updateSnippet.version,
     })
     return this.requireSnippet(id)
   }

@@ -1,4 +1,5 @@
-import {Box, Button, Divider, TextField, Typography} from "@mui/material";
+import {Box, Button, Divider, MenuItem, TextField, Typography} from "@mui/material";
+import {PRINTSCRIPT_VERSIONS} from "../../utils/snippet.ts";
 import {useEffect, useState} from "react";
 import {ModalWrapper} from "../common/ModalWrapper.tsx";
 
@@ -6,13 +7,14 @@ type EditSnippetInfoModalProps = {
   open: boolean
   name: string
   description?: string
+  version?: string
   loading: boolean
   onClose: () => void
-  onSave: (info: { name: string, description: string }) => void
+  onSave: (info: { name: string, description: string, version?: string }) => void
 }
 
-/** Edits the snippet's name and description (the code is edited in the editor). */
-export const EditSnippetInfoModal = ({open, name, description, loading, onClose, onSave}: EditSnippetInfoModalProps) => {
+export const EditSnippetInfoModal = ({open, name, description, version, loading, onClose, onSave}: EditSnippetInfoModalProps) => {
+  const [newVersion, setNewVersion] = useState(version)
   const [newName, setNewName] = useState(name)
   const [newDescription, setNewDescription] = useState(description ?? '')
 
@@ -21,10 +23,11 @@ export const EditSnippetInfoModal = ({open, name, description, loading, onClose,
     if (open) {
       setNewName(name)
       setNewDescription(description ?? '')
+      setNewVersion(version)
     }
-  }, [open, name, description])
+  }, [open, name, description, version])
 
-  const unchanged = newName.trim() === name && newDescription.trim() === (description ?? '')
+  const unchanged = newName.trim() === name && newDescription.trim() === (description ?? '') && newVersion === version
 
   return (
       <ModalWrapper open={open} onClose={onClose}>
@@ -35,10 +38,16 @@ export const EditSnippetInfoModal = ({open, name, description, loading, onClose,
                    onChange={(e) => setNewName(e.target.value)}/>
         <TextField label="Description" size="small" multiline minRows={2} value={newDescription}
                    inputProps={{maxLength: 255}} onChange={(e) => setNewDescription(e.target.value)}/>
+        {version && <TextField select size="small" label="PrintScript version" value={newVersion ?? version}
+                               helperText="Changing versions validates the saved source."
+                               onChange={e => setNewVersion(e.target.value)}>
+          {PRINTSCRIPT_VERSIONS.map(v => <MenuItem key={v} value={v}>{v}</MenuItem>)}
+        </TextField>}
         <Box display="flex" justifyContent="flex-end" gap={1}>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="contained" disableElevation disabled={loading || !newName.trim() || unchanged}
-                  onClick={() => onSave({name: newName.trim(), description: newDescription.trim()})}>
+                  onClick={() => onSave({name: newName.trim(), description: newDescription.trim(),
+                    version: newVersion === version ? undefined : newVersion})}>
             Save
           </Button>
         </Box>

@@ -23,9 +23,24 @@ export function creationReceipt(status: number, body: unknown): CreationReceipt 
 
 export type CreateSnippet = {
   name: string;
+  description?: string;
+  version?: string;
   content: string;
   language: string;
   extension: string;
+}
+
+export const DEFAULT_PRINTSCRIPT_VERSION = '1.1'
+export const PRINTSCRIPT_VERSIONS = ['1.0', DEFAULT_PRINTSCRIPT_VERSION]
+
+export function creationPayload(snippet: CreateSnippet) {
+  return {
+    name: snippet.name,
+    description: snippet.description?.trim() ?? '',
+    code: snippet.content,
+    languageName: snippet.language,
+    version: snippet.version ?? DEFAULT_PRINTSCRIPT_VERSION,
+  }
 }
 
 export type CreateSnippetWithLang = CreateSnippet & { language: string }
@@ -34,12 +49,13 @@ export type CreateSnippetWithLang = CreateSnippet & { language: string }
 export type UpdateSnippet = {
   content?: string
   name?: string
+  version?: string
   /** An empty string clears it. */
   description?: string
 }
 
 /** List order. `compliance` shows valid snippets first, then pending, then invalid. */
-export type SnippetSort = 'newest' | 'oldest' | 'name' | 'compliance'
+export type SnippetSort = 'newest' | 'oldest' | 'name' | 'language' | 'compliance'
 
 export type SnippetFilters = {
   name?: string
@@ -60,9 +76,6 @@ export type SnippetPermission = 'OWNER' | 'WRITE' | 'READ'
 type SnippetStatus = {
   compliance: ComplianceEnum;
   author: string;
-  description?: string;
-  /** PrintScript version the snippet was created with (e.g. "1.0", "1.1"). */
-  version?: string;
   /** Only present when the snippet is fetched by id (the list endpoint does not include it). */
   permission?: SnippetPermission;
   lastEngineValidation?: {engineVersion: string; valid: boolean} | null;
