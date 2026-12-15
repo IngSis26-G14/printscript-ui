@@ -28,6 +28,9 @@ export type UpdateSnippet = {
 /** List order. `compliance` shows valid snippets first, then pending, then invalid. */
 export type SnippetSort = 'newest' | 'oldest' | 'name' | 'compliance'
 
+/** original: the saved code. formatted: the stored result of formatting it with the owner's rules. */
+export type DownloadVariant = 'original' | 'formatted'
+
 export type SnippetFilters = {
   name?: string
   /** all: owned and shared with me */

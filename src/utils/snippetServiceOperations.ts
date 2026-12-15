@@ -1,7 +1,7 @@
 import axios, {AxiosError, AxiosInstance} from 'axios'
 import autoBind from 'auto-bind'
 import {SnippetOperations} from './snippetOperations'
-import {ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, SnippetFilters, SnippetPermission, SnippetSort, UpdateSnippet} from './snippet'
+import {ComplianceEnum, CreateSnippet, DownloadVariant, PaginatedSnippets, Snippet, SnippetFilters, SnippetPermission, SnippetSort, UpdateSnippet} from './snippet'
 import {PaginatedUsers} from './users.ts'
 import {TestCase} from '../types/TestCase.ts'
 import {TestCaseResult} from './queries.tsx'
@@ -125,10 +125,21 @@ const DEFAULT_MESSAGES: Record<number, string> = {
   409: 'The operation conflicts with the current state',
 }
 
+/** Error body as an object. Requests made with responseType 'text' (the download) get it as a string. */
+const parseBody = (body: unknown): Record<string, unknown> | undefined => {
+  if (typeof body !== 'string') return body as Record<string, unknown> | undefined
+  try {
+    const parsed: unknown = JSON.parse(body)
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Turns a SnippetService error into an ApiError with a readable message (rule, line and column). */
 const toApiError = (error: AxiosError): ApiError => {
   const status = error.response?.status
-  const data = error.response?.data as Record<string, unknown> | undefined
+  const data = parseBody(error.response?.data)
   const details = (data?.errors ?? data?.violations) as BackendError[] | undefined
   if (Array.isArray(details) && details.length > 0) {
     const summary = typeof data?.message === 'string' ? `${data.message}: ` : ''
@@ -275,31 +286,28 @@ export class SnippetServiceOperations implements SnippetOperations {
   }
 
   /**
-   * Downloads the stored formatted version. If the snippet was never formatted (404) and the user
-   * is the owner, formats it now with the owner's rules (which also stores it).
+   * GET /snippets/{id}/download?variant=original|formatted: the code as stored in the backend, not
+   * the copy cached in the UI. A formatted version exists only after the owner formats the snippet;
+   * if it is missing (404), the owner (formatIfMissing) formats it now with POST /snippets/{id}/format,
+   * which also stores it. Anyone else gets a readable 404, since that endpoint is owner-only.
    */
-  async getFormattedSnippet(snippetId: string): Promise<string> {
+  async downloadSnippet(snippetId: string, variant: DownloadVariant, formatIfMissing = false): Promise<string> {
     try {
       const {data} = await this.client.get<string>(`/snippets/${snippetId}/download`, {
-        params: {variant: 'formatted'},
+        params: {variant},
         responseType: 'text',
       })
       return data
     } catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 404) throw error
+      const notFormattedYet = variant === 'formatted' && error instanceof ApiError && error.status === 404
+      if (!notFormattedYet) throw error
+      if (!formatIfMissing) throw new ApiError('The owner has not formatted this snippet yet', 404)
     }
-    try {
-      const {data} = await this.client.post<FormatResponse>(`/snippets/${snippetId}/format`)
-      if (!data.success || data.formattedCode == null) {
-        throw new Error(data.errors.map(describeError).join('\n') || 'Could not format the snippet')
-      }
-      return data.formattedCode
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
-        throw new ApiError('The owner has not formatted this snippet yet', 404)
-      }
-      throw error
+    const {data} = await this.client.post<FormatResponse>(`/snippets/${snippetId}/format`)
+    if (!data.success || data.formattedCode == null) {
+      throw new Error(data.errors.map(describeError).join('\n') || 'Could not format the snippet')
     }
+    return data.formattedCode
   }
 
   async getFileTypes(): Promise<FileType[]> {

@@ -1,6 +1,6 @@
 import {SnippetOperations} from '../snippetOperations'
 import {FakeSnippetStore} from './fakeSnippetStore'
-import {CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from '../snippet'
+import {CreateSnippet, DownloadVariant, PaginatedSnippets, Snippet, UpdateSnippet} from '../snippet'
 import autoBind from 'auto-bind'
 import {PaginatedUsers} from "../users.ts";
 import {TestCase} from "../../types/TestCase.ts";
@@ -73,9 +73,10 @@ export class FakeSnippetOperations implements SnippetOperations {
     })
   }
 
-  getFormattedSnippet(snippetId: string): Promise<string> {
+  downloadSnippet(snippetId: string, variant: DownloadVariant): Promise<string> {
+    const content = this.fakeStore.getSnippetById(snippetId)?.content ?? ''
     return new Promise(resolve => {
-      setTimeout(() => resolve(this.fakeStore.formatSnippet(this.fakeStore.getSnippetById(snippetId)?.content ?? '')), DELAY)
+      setTimeout(() => resolve(variant === 'formatted' ? this.fakeStore.formatSnippet(content) : content), DELAY)
     })
   }
 

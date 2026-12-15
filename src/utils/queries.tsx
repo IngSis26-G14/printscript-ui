@@ -1,5 +1,5 @@
 import {useMutation, UseMutationResult, useQuery} from 'react-query';
-import { CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet, SnippetFilters } from './snippet.ts';
+import { CreateSnippet, DownloadVariant, PaginatedSnippets, Snippet, UpdateSnippet, SnippetFilters } from './snippet.ts';
 import {SnippetOperations} from "./snippetOperations.ts";
 import {PaginatedUsers} from "./users.ts";
 import {TestCase} from "../types/TestCase.ts";
@@ -25,10 +25,12 @@ export const useGetSnippets = (page: number = 0, pageSize: number = 10, filters:
   return useQuery<PaginatedSnippets, Error>(['listSnippets', page, pageSize, filters], () => snippetOperations.listSnippetDescriptors(page, pageSize, filters));
 };
 
-export const useGetFormattedSnippet = () => {
+export const useDownloadSnippet = () => {
   const snippetOperations = useSnippetsOperations()
 
-  return useMutation<string, Error, string>((snippetId) => snippetOperations.getFormattedSnippet(snippetId));
+  return useMutation<string, Error, { snippetId: string, variant: DownloadVariant, formatIfMissing?: boolean }>(
+      ({snippetId, variant, formatIfMissing}) => snippetOperations.downloadSnippet(snippetId, variant, formatIfMissing)
+  );
 };
 
 export const useGetSnippetById = (id: string) => {

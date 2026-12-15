@@ -9,13 +9,13 @@ import CloseIcon from '@mui/icons-material/Close';
 import {
   useUpdateSnippetById
 } from "../utils/queries.tsx";
-import {useFormatSnippet, useGetFormattedSnippet, useGetSnippetById, useShareSnippet} from "../utils/queries.tsx";
+import {useDownloadSnippet, useFormatSnippet, useGetSnippetById, useShareSnippet} from "../utils/queries.tsx";
 import {Bòx} from "../components/snippet-table/SnippetBox.tsx";
 import {BugReport, Delete, Download, Edit, Save, Share} from "@mui/icons-material";
 import {EditSnippetInfoModal} from "../components/snippet-detail/EditSnippetInfoModal.tsx";
 import {ShareSnippetModal} from "../components/snippet-detail/ShareSnippetModal.tsx";
 import {TestSnippetModal} from "../components/snippet-test/TestSnippetModal.tsx";
-import {canEditSnippet, isSnippetOwner, Snippet} from "../utils/snippet.ts";
+import {canEditSnippet, DownloadVariant, isSnippetOwner, Snippet} from "../utils/snippet.ts";
 import {SnippetExecution} from "./SnippetExecution.tsx";
 import ReadMoreIcon from '@mui/icons-material/ReadMore';
 import {queryClient} from "../App.tsx";
@@ -36,23 +36,25 @@ const saveFile = (fileName: string, content: string) => {
   URL.revokeObjectURL(url)
 }
 
-/** Downloads the saved code or its formatted version (with the owner's format rules). */
+/**
+ * Downloads the code saved in the backend (not the editor, which may have unsaved changes) or its
+ * formatted version with the owner's rules. Only the owner may format it when it was never formatted.
+ */
 const DownloadButton = ({snippet, onError}: { snippet?: Snippet, onError: (error: Error) => void }) => {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
-  const {mutate: getFormatted, isLoading} = useGetFormattedSnippet()
+  const {mutate: download, isLoading} = useDownloadSnippet()
   if (!snippet) return null;
 
-  const downloadOriginal = () => {
+  const downloadVariant = (variant: DownloadVariant) => {
     setAnchor(null)
-    saveFile(`${snippet.name}.${snippet.extension}`, snippet.content)
-  }
-  const downloadFormatted = () => {
-    setAnchor(null)
-    getFormatted(snippet.id, {
-      onSuccess: (formatted) => saveFile(`${snippet.name}.formatted.${snippet.extension}`, formatted),
+    const suffix = variant === 'formatted' ? '.formatted' : ''
+    download({snippetId: snippet.id, variant, formatIfMissing: snippet.permission === 'OWNER'}, {
+      onSuccess: (content) => saveFile(`${snippet.name}${suffix}.${snippet.extension}`, content),
       onError,
     })
   }
+  const downloadOriginal = () => downloadVariant('original')
+  const downloadFormatted = () => downloadVariant('formatted')
 
   return (
     <>

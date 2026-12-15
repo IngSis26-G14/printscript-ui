@@ -1,4 +1,4 @@
-import { CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet, SnippetFilters } from './snippet'
+import { CreateSnippet, DownloadVariant, PaginatedSnippets, Snippet, UpdateSnippet, SnippetFilters } from './snippet'
 import {PaginatedUsers} from "./users.ts";
 import {TestCase} from "../types/TestCase.ts";
 import {TestCaseResult} from "./queries.tsx";
@@ -27,8 +27,11 @@ export interface SnippetOperations {
   /** Formats with the rules of the given PrintScript version (the backend default when omitted). */
   formatSnippet(snippet: string, version?: string): Promise<string>
 
-  /** The stored formatted version of a snippet (with its owner's format rules), to download. */
-  getFormattedSnippet(snippetId: string): Promise<string>
+  /**
+   * The code to download, as stored in the backend. With formatIfMissing (only for the owner), a
+   * snippet that was never formatted is formatted now instead of failing with 404.
+   */
+  downloadSnippet(snippetId: string, variant: DownloadVariant, formatIfMissing?: boolean): Promise<string>
 
   postTestCase(snippetId: string, testCase: Partial<TestCase>): Promise<TestCase>
 
