@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import Editor from "react-simple-code-editor";
 import {highlight, languages} from "prismjs";
 import "prismjs/components/prism-clike";
@@ -105,11 +105,17 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
   const canEdit = canEditSnippet(snippet)
   const isOwner = isSnippetOwner(snippet)
 
+  // Load the saved code into the editor, without discarding unsaved edits: the snippet is refetched
+  // after every update (e.g. saving its name or description), and its code only replaces the
+  // editor's when the editor still had the previous saved version (nothing unsaved).
+  const savedContent = snippet?.content
+  const lastSavedContent = useRef<string>()
   useEffect(() => {
-    if (snippet) {
-      setCode(snippet.content);
-    }
-  }, [snippet]);
+    if (savedContent === undefined) return
+    const previous = lastSavedContent.current
+    lastSavedContent.current = savedContent
+    setCode((current) => previous === undefined || current === previous ? savedContent : current)
+  }, [savedContent]);
 
   useEffect(() => {
     if (formatSnippetData) {
