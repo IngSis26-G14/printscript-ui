@@ -7,7 +7,7 @@ import "prismjs/themes/prism-okaidia.css";
 import {Alert, Box, CircularProgress, IconButton, Menu, MenuItem, Tooltip, Typography} from "@mui/material";
 import CloseIcon from '@mui/icons-material/Close';
 import {
-  useUpdateSnippetById
+  useSavedLint, useUpdateSnippetById
 } from "../utils/queries.tsx";
 import {useFormatSnippet, useGetFormattedSnippet, useGetSnippetById, useShareSnippet} from "../utils/queries.tsx";
 import {Bòx} from "../components/snippet-table/SnippetBox.tsx";
@@ -80,12 +80,14 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
   const [editInfoModalOpened, setEditInfoModalOpened] = useState(false);
 
   const {data: snippet, isLoading} = useGetSnippetById(id);
+  const lint = useSavedLint(id, !!snippet?.permission)
   const {mutate: shareSnippet, isLoading: loadingShare} = useShareSnippet()
   const {createSnackbar} = useSnackbarContext()
   const showError = (error: Error) => createSnackbar('error', error.message)
   const {mutate: formatSnippet, isLoading: isFormatLoading, data: formatSnippetData} = useFormatSnippet()
   const {mutate: updateSnippet, isLoading: isUpdateSnippetLoading} = useUpdateSnippetById({onSuccess: () => {
     queryClient.invalidateQueries(['snippet', id])
+    queryClient.invalidateQueries(['savedLint', id])
     queryClient.invalidateQueries(['listSnippets'])
   }})
 
@@ -154,6 +156,14 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
             <Typography variant="body2" color="text.secondary">
               PrintScript {snippet?.version ?? "?"}{snippet?.permission && snippet.permission !== 'OWNER' ? ` · shared with you (${snippet.permission === 'READ' ? 'read only' : 'can edit'})` : ''}
             </Typography>
+            {snippet?.permission && (lint.isError
+              ? <Alert severity="warning">Saved lint results are unavailable.</Alert>
+              : lint.data && <Box>
+                <Typography variant="body2">Saved source lint: {lint.data.status}</Typography>
+                {lint.data.diagnostics.length > 0 && <Alert severity="warning">
+                  <ul>{lint.data.diagnostics.map((message, index) => <li key={index}>{message}</li>)}</ul>
+                </Alert>}
+              </Box>)}
             {snippet?.lastEngineValidation && (
               <Alert severity={snippet.lastEngineValidation.valid ? 'success' : 'warning'}>
                 Last saved-source validation with engine {snippet.lastEngineValidation.engineVersion}:{' '}

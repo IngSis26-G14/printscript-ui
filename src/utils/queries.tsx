@@ -31,6 +31,15 @@ export const useGetFormattedSnippet = () => {
   return useMutation<string, Error, string>((snippetId) => snippetOperations.getFormattedSnippet(snippetId));
 };
 
+export const useSavedLint = (id: string, enabled: boolean) => {
+  const operations = useSnippetsOperations()
+  return useQuery(['savedLint', id], () => operations.getLintStatus(id), {
+    enabled,
+    retry: false,
+    refetchInterval: result => result?.status === 'pending' ? 5000 : false,
+  })
+}
+
 export const useGetSnippetById = (id: string) => {
   const snippetOperations = useSnippetsOperations()
 

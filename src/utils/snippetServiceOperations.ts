@@ -188,6 +188,14 @@ export class SnippetServiceOperations implements SnippetOperations {
     return creationReceipt(status, data)
   }
 
+  async getLintStatus(id: string) {
+    const {data} = await this.client.get<{
+      snippetId: string, status: 'valid' | 'invalid' | 'pending', errors: BackendError[]
+    }>(`/snippets/${id}/lint`)
+    if (data.snippetId !== id) throw new Error('Unexpected lint result')
+    return {status: data.status, diagnostics: data.errors.map(describeError)}
+  }
+
   async getSnippetById(id: string): Promise<Snippet | undefined> {
     try {
       const {data} = await this.client.get<SnippetDetailResponse>(`/snippets/${id}`)
