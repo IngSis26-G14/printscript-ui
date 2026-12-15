@@ -1,3 +1,4 @@
+import {sessionEnding} from '../utils/logout.ts'
 import {useEffect, useRef, useState} from 'react'
 import {useAuth0} from '@auth0/auth0-react'
 import {decodeExecutionEvent, executionUrl, isValidInput} from '../types/ExecutionEvent.ts'
@@ -41,10 +42,19 @@ export function useSnippetExecution(snippetId: string) {
   const [result, setResult] = useState<ProgressiveTestResult | null>(null)
 
   // The component is keyed by snippet ID. Dispose on unmount, including StrictMode cleanup.
-  useEffect(() => () => {
-    const session = active.current
-    active.current = null
-    if (session) dispose(session)
+  useEffect(() => {
+    const disconnect = () => {
+      const session = active.current
+      active.current = null
+      if (session) dispose(session)
+    }
+    window.addEventListener('pagehide', disconnect)
+    window.addEventListener(sessionEnding, disconnect)
+    return () => {
+      window.removeEventListener('pagehide', disconnect)
+      window.removeEventListener(sessionEnding, disconnect)
+      disconnect()
+    }
   }, [])
 
   const finish = (session: Session, next: Phase, text: string) => {

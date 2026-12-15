@@ -12,7 +12,10 @@ export type SnackbarContextType = {
 }
 
 
-// @ts-expect-error
-export const SnackbarContext = createContext<SnackbarContextType>(null)
+export const SnackbarContext = createContext<SnackbarContextType | null>(null)
 
-export const useSnackbarContext = (): SnackbarContextType => useContext(SnackbarContext)
+export const useSnackbarContext = (): SnackbarContextType => {
+  const context = useContext(SnackbarContext)
+  if (!context) throw new Error('Missing SnackbarProvider')
+  return context
+}

@@ -52,7 +52,7 @@ const FormattingRulesList = () => {
   }
 
   return (
-    <Card style={{padding: 16, margin: 16}}>
+    <Card data-testid="formatting-rules" style={{padding: 16, margin: 16}}>
       <Typography variant={"h6"}>Formatting rules</Typography>
       <List sx={{ width: '100%', bgcolor: 'background.paper' }}>
         {
@@ -65,6 +65,7 @@ const FormattingRulesList = () => {
               style={{height: 40}}
             >
               <Checkbox
+                inputProps={{'aria-label': rule.name}}
                 edge="start"
                 checked={rule.isActive}
                 disableRipple

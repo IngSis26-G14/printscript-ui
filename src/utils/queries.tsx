@@ -1,6 +1,6 @@
 import {useMutation, UseMutationResult, useQuery} from 'react-query';
-import { CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet, SnippetFilters } from './snippet.ts';
-import {SnippetOperations} from "./snippetOperations.ts";
+import { CreationReceipt, CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet, SnippetFilters } from './snippet.ts';
+
 import {PaginatedUsers} from "./users.ts";
 import {TestCase} from "../types/TestCase.ts";
 import {FileType} from "../types/FileType.ts";
@@ -13,7 +13,7 @@ import {SnippetServiceOperations} from "./snippetServiceOperations.ts";
 export const useSnippetsOperations = () => {
   const {getAccessTokenSilently} = useAuth0()
 
-  return useMemo<SnippetOperations>(
+  return useMemo<SnippetServiceOperations>(
       () => new SnippetServiceOperations(() => getAccessTokenSilently()),
       [getAccessTokenSilently],
   )
@@ -39,10 +39,10 @@ export const useGetSnippetById = (id: string) => {
   });
 };
 
-export const useCreateSnippet = ({onSuccess}: {onSuccess: () => void}): UseMutationResult<Snippet, Error, CreateSnippet> => {
+export const useCreateSnippet = ({onSuccess}: {onSuccess: () => void}): UseMutationResult<CreationReceipt, Error, CreateSnippet> => {
   const snippetOperations = useSnippetsOperations()
 
-  return useMutation<Snippet, Error, CreateSnippet>(createSnippet => snippetOperations.createSnippet(createSnippet), {onSuccess});
+  return useMutation<CreationReceipt, Error, CreateSnippet>(createSnippet => snippetOperations.createSnippet(createSnippet), {onSuccess});
 };
 
 export const useUpdateSnippetById = ({onSuccess}: {onSuccess: () => void}): UseMutationResult<Snippet, Error, {

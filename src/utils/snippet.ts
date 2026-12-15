@@ -1,5 +1,5 @@
-import {Pagination} from "./pagination.ts";
-import {FileType} from "../types/FileType.ts";
+import type {Pagination} from "./pagination.ts";
+import type {FileType} from "../types/FileType.ts";
 
 export type ComplianceEnum =
     'pending' |
@@ -7,6 +7,19 @@ export type ComplianceEnum =
     'not-compliant' |
     'compliant'
 
+
+export type CreationReceipt = {id: string; status?: 'PENDING_REGISTRATION'}
+
+export function creationReceipt(status: number, body: unknown): CreationReceipt {
+  if (!body || typeof body !== 'object' || !('id' in body) || typeof body.id !== 'string' || !body.id) {
+    throw new Error('The server returned no snippet ID')
+  }
+  if (status === 201) return {id: body.id}
+  if (status === 202 && 'status' in body && body.status === 'PENDING_REGISTRATION') {
+    return {id: body.id, status: body.status}
+  }
+  throw new Error('Unexpected snippet creation response')
+}
 
 export type CreateSnippet = {
   name: string;
@@ -31,6 +44,7 @@ export type SnippetSort = 'newest' | 'oldest' | 'name' | 'compliance'
 export type SnippetFilters = {
   name?: string
   /** all: owned and shared with me */
+  language?: string
   scope?: 'all' | 'owned' | 'shared'
   compliance?: 'all' | 'valid' | 'invalid' | 'pending'
   sort?: SnippetSort
@@ -51,13 +65,14 @@ type SnippetStatus = {
   version?: string;
   /** Only present when the snippet is fetched by id (the list endpoint does not include it). */
   permission?: SnippetPermission;
+  lastEngineValidation?: {engineVersion: string; valid: boolean} | null;
 }
 
-/** Edit the code and the tests: OWNER or WRITE. Unknown permission → allowed (the backend decides). */
-export const canEditSnippet = (snippet?: Snippet) => snippet?.permission !== 'READ'
+/** Edit the code and the tests: OWNER or WRITE. Hide controls until permissions are known. */
+export const canEditSnippet = (snippet?: Snippet) => snippet?.permission === 'OWNER' || snippet?.permission === 'WRITE'
 
 /** Share and delete: OWNER only. */
-export const isSnippetOwner = (snippet?: Snippet) => !snippet?.permission || snippet.permission === 'OWNER'
+export const isSnippetOwner = (snippet?: Snippet) => snippet?.permission === 'OWNER'
 export type PaginatedSnippets = Pagination & {
   snippets: Snippet[]
 }

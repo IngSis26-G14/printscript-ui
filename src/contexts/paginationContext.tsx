@@ -15,7 +15,10 @@ export const defaultPagination = {
   count: 10
 }
 
-// @ts-expect-error
-export const PaginationContext = createContext<PaginationContextType>(null)
+export const PaginationContext = createContext<PaginationContextType | null>(null)
 
-export const usePaginationContext = (): PaginationContextType => useContext(PaginationContext)
+export const usePaginationContext = (): PaginationContextType => {
+  const context = useContext(PaginationContext)
+  if (!context) throw new Error('Missing PaginationProvider')
+  return context
+}

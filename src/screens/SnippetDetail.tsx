@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import Editor from "react-simple-code-editor";
 import {highlight, languages} from "prismjs";
 import "prismjs/components/prism-clike";
@@ -11,7 +11,7 @@ import {
 } from "../utils/queries.tsx";
 import {useFormatSnippet, useGetFormattedSnippet, useGetSnippetById, useShareSnippet} from "../utils/queries.tsx";
 import {Bòx} from "../components/snippet-table/SnippetBox.tsx";
-import {BugReport, Delete, Download, Edit, Save, Share} from "@mui/icons-material";
+import {BugReport, Delete, Download, Edit, Save, Share, UploadFile} from "@mui/icons-material";
 import {EditSnippetInfoModal} from "../components/snippet-detail/EditSnippetInfoModal.tsx";
 import {ShareSnippetModal} from "../components/snippet-detail/ShareSnippetModal.tsx";
 import {TestSnippetModal} from "../components/snippet-test/TestSnippetModal.tsx";
@@ -103,11 +103,15 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
   const canEdit = canEditSnippet(snippet)
   const isOwner = isSnippetOwner(snippet)
 
+  // A background refetch must not replace an unsaved draft.
+  const savedContent = snippet?.content
+  const lastSaved = useRef<{id: string, content: string}>()
   useEffect(() => {
-    if (snippet) {
-      setCode(snippet.content);
-    }
-  }, [snippet]);
+    if (savedContent === undefined) return
+    const previous = lastSaved.current
+    lastSaved.current = {id, content: savedContent}
+    setCode(current => previous?.id === id && current !== previous.content ? current : savedContent)
+  }, [id, savedContent])
 
   useEffect(() => {
     if (formatSnippetData) {
@@ -118,15 +122,18 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
 
   async function handleShareSnippet(userId: string) {
     shareSnippet({snippetId: id, userId}, {
-      onSuccess: () => createSnackbar('success', 'Snippet shared'),
+      onSuccess: () => {
+        void queryClient.invalidateQueries(['sharedUsers', id])
+        createSnackbar('success', 'Snippet shared')
+      },
       onError: showError,
     })
   }
 
   return (
-      <Box p={4} minWidth={'60vw'}>
+      <Box p={4} minWidth={'60vw'} data-testid="snippet-detail" data-snippet-id={snippet?.id}>
         <Box width={'100%'} p={2} display={'flex'} justifyContent={'flex-end'}>
-          <CloseIcon style={{cursor: "pointer"}} onClick={handleCloseModal}/>
+          <IconButton aria-label="Close snippet" onClick={handleCloseModal}><CloseIcon/></IconButton>
         </Box>
         {
           isLoading ? (<>
@@ -147,6 +154,12 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
             <Typography variant="body2" color="text.secondary">
               PrintScript {snippet?.version ?? "?"}{snippet?.permission && snippet.permission !== 'OWNER' ? ` · shared with you (${snippet.permission === 'READ' ? 'read only' : 'can edit'})` : ''}
             </Typography>
+            {snippet?.lastEngineValidation && (
+              <Alert severity={snippet.lastEngineValidation.valid ? 'success' : 'warning'}>
+                Last saved-source validation with engine {snippet.lastEngineValidation.engineVersion}:{' '}
+                {snippet.lastEngineValidation.valid ? 'valid' : 'invalid'}
+              </Alert>
+            )}
             <Box display="flex" flexDirection="row" gap="8px" padding="8px">
               {isOwner && (
                 <Tooltip title={"Share"}>
@@ -161,13 +174,31 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
                 </IconButton>
               </Tooltip>
               <DownloadButton snippet={snippet} onError={showError}/>
-              {/*<Tooltip title={runSnippet ? "Stop run" : "Run"}>*/}
-              {/*  <IconButton onClick={() => setRunSnippet(!runSnippet)}>*/}
-              {/*    {runSnippet ? <StopRounded/> : <PlayArrow/>}*/}
-              {/*  </IconButton>*/}
-              {/*</Tooltip>*/}
-              {/* TODO: we can implement a live mode*/}
               {canEdit && (<>
+                <Tooltip title="Load file into editor">
+                  <IconButton component="label" disabled={isUpdateSnippetLoading || isFormatLoading}>
+                    <UploadFile/>
+                    <input hidden type="file" accept={`.${snippet?.extension}`} onChange={async event => {
+                      const file = event.target.files?.[0]
+                      event.target.value = ''
+                      if (!file || !snippet) return
+                      if (!file.name.toLowerCase().endsWith(`.${snippet.extension.toLowerCase()}`)) {
+                        createSnackbar('error', `Please select a .${snippet.extension} file`)
+                        return
+                      }
+                      try {
+                        const source = await file.text()
+                        if (!source.trim() || source.length > 1000) {
+                          createSnackbar('error', 'Select a nonempty file of up to 1000 characters')
+                          return
+                        }
+                        setCode(source)
+                      } catch {
+                        createSnackbar('error', 'Unable to read the selected file')
+                      }
+                    }}/>
+                  </IconButton>
+                </Tooltip>
                 <Tooltip title={"Format"}>
                   <IconButton onClick={() => formatSnippet({content: code, version: snippet?.version}, {onError: showError})} disabled={isFormatLoading}>
                     <ReadMoreIcon />
@@ -190,6 +221,7 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
             <Box display={"flex"} gap={2}>
               <Bòx flex={1} height={"fit-content"} overflow={"none"} minHeight={"500px"} bgcolor={'black'} color={'white'} code={code}>
                 <Editor
+                    textareaId="snippet-source"
                     value={code}
                     padding={10}
                     onValueChange={(code) => setCode(code)}
@@ -212,9 +244,9 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
             </Box>
           </>
         }
-        <ShareSnippetModal loading={loadingShare || isLoading} open={shareModalOppened}
+        {isOwner && shareModalOppened && <ShareSnippetModal snippetId={id} loading={loadingShare || isLoading} open={shareModalOppened}
                            onClose={() => setShareModalOppened(false)}
-                           onShare={handleShareSnippet}/>
+                           onShare={handleShareSnippet}/>}
         <EditSnippetInfoModal open={editInfoModalOpened} name={snippet?.name ?? ''} description={snippet?.description}
                               loading={isUpdateSnippetLoading} onClose={() => setEditInfoModalOpened(false)}
                               onSave={handleSaveInfo}/>

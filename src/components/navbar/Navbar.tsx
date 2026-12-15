@@ -1,5 +1,8 @@
 import {AppBar, Box, Button, Container, Toolbar, Typography} from "@mui/material";
-import {Code, Rule} from "@mui/icons-material";
+import {Code, Rule, Logout} from "@mui/icons-material";
+import {useAuth0} from "@auth0/auth0-react";
+import {useQueryClient} from "react-query";
+import {endSession} from "../../utils/logout.ts";
 import {ReactNode} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 
@@ -22,6 +25,12 @@ const pages: PageType[] = [{
 export const Navbar = () => {
     const location = useLocation();
     const navigate = useNavigate();
+    const {logout} = useAuth0();
+    const queryClient = useQueryClient();
+
+    const handleLogout = () => {
+        void endSession(window, queryClient, logout);
+    };
     return (
         <AppBar position="static" elevation={0}>
             <Container maxWidth="xl">
@@ -61,6 +70,14 @@ export const Navbar = () => {
                             </Button>
                         ))}
                     </Box>
+                    <Button
+                        color="inherit"
+                        startIcon={<Logout/>}
+                        onClick={handleLogout}
+                        aria-label="Logout"
+                    >
+                        Logout
+                    </Button>
                 </Toolbar>
             </Container>
         </AppBar>

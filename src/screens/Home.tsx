@@ -48,6 +48,7 @@ const HomeScreen = () => {
   );
 
   const handleSearchSnippet = (snippetName: string) => {
+    handleGoToPage(0);
     setSearchTerm(snippetName);
   };
 
@@ -55,6 +56,7 @@ const HomeScreen = () => {
       <>
         <SnippetTable loading={isLoading} handleClickSnippet={setSnippetId} snippets={data?.snippets}
                       handleSearchSnippet={handleSearchSnippet}
+                      onSubmitSearch={() => setSnippetName(searchTerm)}
                       filters={filters} onChangeFilters={handleChangeFilters}/>
         <Drawer open={!!snippetId} anchor={"right"} onClose={handleCloseModal}>
           {snippetId && <SnippetDetail handleCloseModal={handleCloseModal} id={snippetId}/>}

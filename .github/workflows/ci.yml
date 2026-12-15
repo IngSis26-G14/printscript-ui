@@ -1,7 +1,6 @@
 name: CI
 
 # Type-checks and builds the UI on each pull request and on pushes to the deployable branches.
-# (`npm run lint` is not enforced yet: the university template ships with lint errors.)
 on:
   pull_request:
   push:
@@ -23,6 +22,11 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: npm run lint
+      - name: Type-check acceptance suite
+        run: npx --no-install tsc --noEmit --strict --skipLibCheck -p cypress/tsconfig.json
 
       - name: Build (tsc + vite)
         run: npm run build
+      - name: Protocol and permission tests
+        run: node --experimental-strip-types --test tests/*.test.mjs

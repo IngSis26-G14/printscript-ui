@@ -51,7 +51,10 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
             extension: fileTypes?.find((f) => f.language === language)?.extension ?? "prs"
         }
         try {
-            await createSnippet(newSnippet);
+            const receipt = await createSnippet(newSnippet);
+            if (receipt.status === 'PENDING_REGISTRATION') {
+                createSnackbar('info', 'Snippet accepted. Refresh the list after ownership registration completes.')
+            }
             onClose();
         } catch (error) {
             // e.g. invalid code: shows the broken rule, line and column
@@ -99,18 +102,18 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
                 flexDirection: 'column',
                 gap: '16px'
             }}>
-                <InputLabel htmlFor="name">Language</InputLabel>
+                <InputLabel id="demo-simple-select-label">Language</InputLabel>
                 <Select
                     labelId="demo-simple-select-label"
                     id="demo-simple-select"
                     value={language}
-                    label="Age"
+                    label="Language"
                     onChange={(e: SelectChangeEvent<string>) => setLanguage(e.target.value)}
                     sx={{width: '50%'}}
                 >
                     {
                         fileTypes?.map(x => (
-                            <MenuItem data-testid={`menu-option-${x.language}`} key={x.language}
+                            <MenuItem data-testid={`menu-option-${x.language.toLowerCase()}`} key={x.language}
                                       value={x.language}>{capitalize((x.language))}</MenuItem>
                         ))
                     }

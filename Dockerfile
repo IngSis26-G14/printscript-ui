@@ -3,9 +3,11 @@
 # (none of them is secret: they end up in the browser bundle anyway).
 FROM node:22-alpine AS build
 WORKDIR /app
-COPY package.json package-lock.json .npmrc ./
-RUN npm ci
-COPY . .
+COPY package.json package-lock.json ./
+RUN npm ci --engine-strict
+COPY index.html tsconfig.json tsconfig.node.json vite.config.ts ./
+COPY src ./src
+COPY public ./public
 ARG VITE_AUTH0_DOMAIN
 ARG VITE_AUTH0_CLIENT_ID
 ARG VITE_AUTH0_AUDIENCE
@@ -23,4 +25,7 @@ RUN npm run build
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
+RUN chmod 644 /usr/share/nginx/html/auth-settings.json
+COPY start-nginx.sh /etc/nginx/start.sh
 EXPOSE 80
+CMD ["/bin/sh", "/etc/nginx/start.sh"]

@@ -1,7 +1,7 @@
 import axios, {AxiosError, AxiosInstance} from 'axios'
 import autoBind from 'auto-bind'
 import {SnippetOperations} from './snippetOperations'
-import {ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, SnippetFilters, SnippetPermission, SnippetSort, UpdateSnippet} from './snippet'
+import {creationReceipt, CreationReceipt, ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, SnippetFilters, SnippetPermission, SnippetSort, UpdateSnippet} from './snippet'
 import {PaginatedUsers} from './users.ts'
 import {TestCase} from '../types/TestCase.ts'
 import {TestCaseResult} from './queries.tsx'
@@ -22,6 +22,7 @@ type SnippetSummaryResponse = {
   extension: string
   version: string
   author: string
+  lastEngineValidation?: Snippet['lastEngineValidation']
   compliance: string
 }
 
@@ -88,6 +89,7 @@ const toSnippet = (response: SnippetSummaryResponse & { permission?: string }, c
   compliance: toCompliance(response.compliance),
   author: response.author,
   version: response.version,
+  lastEngineValidation: response.lastEngineValidation,
   permission: toPermission(response.permission),
 })
 
@@ -169,6 +171,7 @@ export class SnippetServiceOperations implements SnippetOperations {
         page,
         pageSize,
         name: filters.name || undefined,
+        language: filters.language || undefined,
         scope: filters.scope ?? 'all',
         compliance: filters.compliance ?? 'all',
         ...SORT_PARAMS[filters.sort ?? 'newest'],
@@ -182,15 +185,15 @@ export class SnippetServiceOperations implements SnippetOperations {
     }
   }
 
-  async createSnippet(createSnippet: CreateSnippet): Promise<Snippet> {
-    const {data} = await this.client.post<{ id: string }>('/snippets', {
+  async createSnippet(createSnippet: CreateSnippet): Promise<CreationReceipt> {
+    const {data, status} = await this.client.post<unknown>('/snippets', {
       name: createSnippet.name,
       description: '',
       code: createSnippet.content,
       languageName: createSnippet.language,
       version: DEFAULT_PRINTSCRIPT_VERSION,
     })
-    return this.requireSnippet(data.id)
+    return creationReceipt(status, data)
   }
 
   async getSnippetById(id: string): Promise<Snippet | undefined> {
@@ -236,6 +239,17 @@ export class SnippetServiceOperations implements SnippetOperations {
           .filter((user) => user.email)
           .map((user) => ({id: user.email as string, name: user.name ? `${user.name} (${user.email})` : user.email as string})),
     }
+  }
+
+  async listSharedUsers(snippetId: string) {
+    const {data} = await this.client.get<Array<{
+      userId: string, email: string | null, name: string | null, permission: string
+    }>>(`/snippets/${snippetId}/users`)
+    return data.filter(user => user.permission !== 'OWNER')
+  }
+
+  async revokeAccess(snippetId: string, userId: string) {
+    await this.client.delete(`/snippets/${snippetId}/users/${encodeURIComponent(userId)}`)
   }
 
   async shareSnippet(snippetId: string, userEmail: string): Promise<Snippet> {

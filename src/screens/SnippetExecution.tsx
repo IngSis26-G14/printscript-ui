@@ -1,4 +1,5 @@
 import {Alert, Box, Button, OutlinedInput, Stack, Typography} from '@mui/material'
+import PlayArrow from '@mui/icons-material/PlayArrow'
 import {useState} from 'react'
 import {useSnippetExecution} from '../hooks/useSnippetExecution.ts'
 
@@ -14,7 +15,7 @@ export const SnippetExecution = ({snippetId, runDisabled, hasUnsavedChanges}: Pr
   return (
     <Stack spacing={1} mt={1}>
       <Stack direction="row" spacing={1} alignItems="center">
-        <Button variant="contained" disabled={runDisabled || execution.busy}
+        <Button variant="contained" startIcon={<PlayArrow/>} disabled={runDisabled || execution.busy}
           onClick={() => {setInput(''); void execution.start()}}>Run saved snippet</Button>
         <Button variant="outlined" color="error" disabled={!execution.busy || execution.phase === 'cancelling'}
           onClick={execution.cancel}>Stop</Button>
