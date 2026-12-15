@@ -21,6 +21,11 @@ export default defineConfig(({ mode }) => {
       // Same-origin API in development: /api/* -> SnippetService, so the browser
       // never sends a CORS preflight. nginx plays this role once deployed.
       proxy: {
+        '/ws': {
+          target: env.API_PROXY_TARGET || 'http://localhost:8082',
+          ws: true,
+          changeOrigin: true,
+        },
         '/api': {
           target: env.API_PROXY_TARGET || 'http://localhost:8082',
           changeOrigin: true,

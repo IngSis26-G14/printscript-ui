@@ -206,7 +206,9 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
             </Box>
             <Box pt={1} flex={1} marginTop={2}>
               <Alert severity="info">Output</Alert>
-              <SnippetExecution />
+              {snippet && <SnippetExecution key={snippet.id} snippetId={snippet.id}
+                runDisabled={code !== snippet.content || isUpdateSnippetLoading}
+                hasUnsavedChanges={code !== snippet.content}/>}
             </Box>
           </>
         }
