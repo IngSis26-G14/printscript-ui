@@ -40,10 +40,11 @@ const HomeScreen = () => {
   const handleCloseModal = () => setSnippetId(null)
 
   // DeBounce Function
+  // A new search starts from the first page: the current one may not exist in the new results
   useDebounce(() => {
-        setSnippetName(
-            searchTerm
-        );
+        if (searchTerm === snippetName) return
+        setSnippetName(searchTerm);
+        handleGoToPage(0)
       }, [searchTerm], 800
   );
 
@@ -57,7 +58,7 @@ const HomeScreen = () => {
                       handleSearchSnippet={handleSearchSnippet}
                       filters={filters} onChangeFilters={handleChangeFilters}/>
         <Drawer open={!!snippetId} anchor={"right"} onClose={handleCloseModal}>
-          {snippetId && <SnippetDetail handleCloseModal={handleCloseModal} id={snippetId}/>}
+          {snippetId && <SnippetDetail key={snippetId} handleCloseModal={handleCloseModal} id={snippetId}/>}
         </Drawer>
       </>
   )
