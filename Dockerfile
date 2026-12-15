@@ -1,7 +1,7 @@
 # Builds the static UI and serves it with nginx.
 # Vite inlines VITE_* variables at build time, so the Auth0 settings are build arguments
 # (none of them is secret: they end up in the browser bundle anyway).
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
