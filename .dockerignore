@@ -1,0 +1,25 @@
+# No developer config, Cypress harness, credentials, or local build output.
+**
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!tsconfig.node.json
+!vite.config.ts
+!nginx.conf
+!start-nginx.sh
+!src/
+!src/**
+!public/
+!public/auth-settings.json
+!public/vite.svg
+
+**/.env
+**/.env.*
+**/.npmrc
+**/gradle.properties
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/credentials.*

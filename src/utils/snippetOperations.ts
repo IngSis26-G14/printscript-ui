@@ -1,4 +1,4 @@
-import {CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from './snippet'
+import { CreationReceipt, CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet, SnippetFilters } from './snippet'
 import {PaginatedUsers} from "./users.ts";
 import {TestCase} from "../types/TestCase.ts";
 import {TestCaseResult} from "./queries.tsx";
@@ -6,9 +6,9 @@ import {FileType} from "../types/FileType.ts";
 import {Rule} from "../types/Rule.ts";
 
 export interface SnippetOperations {
-  listSnippetDescriptors(page: number,pageSize: number,sippetName?: string): Promise<PaginatedSnippets>
+  listSnippetDescriptors(page: number, pageSize: number, filters?: SnippetFilters): Promise<PaginatedSnippets>
 
-  createSnippet(createSnippet: CreateSnippet): Promise<Snippet>
+  createSnippet(createSnippet: CreateSnippet): Promise<CreationReceipt>
 
   getSnippetById(id: string): Promise<Snippet | undefined>
 
@@ -22,17 +22,22 @@ export interface SnippetOperations {
 
   getLintingRules(): Promise<Rule[]>
 
-  getTestCases(): Promise<TestCase[]>
+  getTestCases(snippetId: string): Promise<TestCase[]>
 
-  formatSnippet(snippet: string): Promise<string>
+  /** Formats with the rules of the given PrintScript version (the backend default when omitted). */
+  formatSnippet(snippet: string, version?: string): Promise<string>
 
-  postTestCase(testCase: Partial<TestCase>): Promise<TestCase>
+  /** The stored formatted version of a snippet (with its owner's format rules), to download. */
+  getFormattedSnippet(snippetId: string): Promise<string>
 
-  removeTestCase(id: string): Promise<string>
+  postTestCase(snippetId: string, testCase: Partial<TestCase>): Promise<TestCase>
+
+  removeTestCase(snippetId: string, id: string): Promise<string>
 
   deleteSnippet(id: string): Promise<string>
 
-  testSnippet(testCase: Partial<TestCase>): Promise<TestCaseResult>
+  /** Runs a stored test as it is saved. Readers can run tests; only OWNER/WRITE can change them. */
+  testSnippet(snippetId: string, testId: string): Promise<TestCaseResult>
 
   getFileTypes(): Promise<FileType[]>
 

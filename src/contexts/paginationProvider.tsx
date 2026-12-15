@@ -11,6 +11,7 @@ export const PaginationProvider = ({children}: { children: ReactNode }) => {
   }
 
   const handleChangePageSize = (pageSize: number) => {
+    setPage(0)
     setPageSize(pageSize)
   }
 

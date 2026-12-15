@@ -49,11 +49,13 @@ npm run build
 
 ## Cypress
 
-To start cypress, make sure that the UI is running and enter: 
-
-```bash
-npm run cypress
-```
+The 13 acceptance scenarios create and delete disposable snippets through
+the live application. Use the dedicated Owner and Reader accounts and the
+isolated Compose project on port 3100. The regular local project on port
+3000 is excluded. See section 3 of snippet-infrastructure/HOST-CHECKLIST.md
+for the complete commands and ACCEPTANCE.md for the scenario-by-scenario
+comparison with f340e64. Keep credentials in the ignored .env.cypress.local
+file. Never expose them as VITE variables.
 
 ## Local setup (Snippet Searcher)
 

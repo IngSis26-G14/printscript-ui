@@ -1,0 +1,32 @@
+name: CI
+
+# Type-checks and builds the UI on each pull request and on pushes to the deployable branches.
+on:
+  pull_request:
+  push:
+    branches: [master, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - name: Type-check acceptance suite
+        run: npx --no-install tsc --noEmit --strict --skipLibCheck -p cypress/tsconfig.json
+
+      - name: Build (tsc + vite)
+        run: npm run build
+      - name: Protocol and permission tests
+        run: node --experimental-strip-types --test tests/*.test.mjs

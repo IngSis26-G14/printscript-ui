@@ -5,9 +5,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
+    // Every process.env.X used by src/ must be defined here, or the browser fails on `process`.
     define: {
-      'process.env.FRONTEND_URL': JSON.stringify(env.FRONTEND_URL),
-      'process.env.BACKEND_URL': JSON.stringify(env.BACKEND_URL)
+      'process.env.FRONTEND_URL': JSON.stringify(env.FRONTEND_URL ?? ''),
+      'process.env.BACKEND_URL': JSON.stringify(env.BACKEND_URL ?? ''),
     },
     plugins: [react()],
     // Port 3000 matches the backend CORS default and the Auth0 allowed origins
@@ -17,6 +18,11 @@ export default defineConfig(({ mode }) => {
       // Same-origin API in development: /api/* -> SnippetService, so the browser
       // never sends a CORS preflight. nginx plays this role once deployed.
       proxy: {
+        '/ws': {
+          target: env.API_PROXY_TARGET || 'http://localhost:8082',
+          ws: true,
+          changeOrigin: true,
+        },
         '/api': {
           target: env.API_PROXY_TARGET || 'http://localhost:8082',
           changeOrigin: true,
